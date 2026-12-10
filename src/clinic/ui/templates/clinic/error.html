@@ -1,0 +1,20 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}{% if error.code == "FORBIDDEN" %}You cannot open this{% elif error.code == "AUTH_EXPIRED" %}Sign in again{% else %}Something needs attention{% endif %}{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block heading %}{% if error.code == "FORBIDDEN" %}You cannot open this{% elif error.code == "AUTH_EXPIRED" %}Sign in again{% else %}Something needs attention{% endif %}{% endblock %}
+{% block regions %}
+{% region "R1" "What happened" %}
+  <p role="alert">{{ error.message }}</p>
+{% endregion %}
+{% region "R2" "What to do" %}
+  {% if error.suggested_next_action %}<p>{{ error.suggested_next_action }}</p>{% endif %}
+  {% if authority and authority.authenticated %}
+    {% if nav_items %}<p>Go to a page your access includes:</p>
+    <ul class="related">{% for item in nav_items %}{% if item.members %}{% for member in item.members %}<li><a href="{{ member.url }}">{{ member.label }}</a></li>{% endfor %}{% else %}<li><a href="{{ item.url }}">{{ item.label }}</a></li>{% endif %}{% endfor %}</ul>
+    {% else %}<p>Your access does not include any page yet. Ask the person who manages access.</p>{% endif %}
+  {% else %}<div class="actions"><a class="button" href="/login/">Go to sign in</a></div>{% endif %}
+{% endregion %}
+{% region "R4" "For support" %}
+  <p class="muted">Error code {{ error.code }}, reference {{ request_id }}. Quote both if you ask for help.</p>
+{% endregion %}
+{% endblock %}

@@ -1,0 +1,22 @@
+[Unit]
+Description=Clinic documents cleanup (expired staged uploads and orphan files)
+
+[Service]
+Type=oneshot
+User=clinic
+Group=clinic
+EnvironmentFile=/etc/clinic/web.env
+Environment=DJANGO_SETTINGS_MODULE=clinic.settings.production
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/srv/clinic/app
+# The application's own entry point (operations/management/commands/cleanup_documents.py); it exits
+# non-zero when any file could not be handled, so a failed run shows in `systemctl --failed`.
+# GT-05: the lock file is opened read-only (never created here; tmpfiles.d makes it root:clinic 0660 at boot) and waited for at most 10 minutes.
+ExecStart=/bin/bash -c 'exec 8</run/lock/clinic-documents.lock && flock -w 600 -x 8 && exec /srv/clinic/venv/bin/python manage.py cleanup_documents'
+UMask=0027
+ReadWritePaths=/var/lib/clinic/documents /run/lock
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true

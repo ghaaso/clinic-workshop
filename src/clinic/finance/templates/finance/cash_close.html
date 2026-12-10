@@ -1,0 +1,49 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Cash close{% endblock %}
+{% block heading %}Cash close{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Account and cutoff" %}
+  {% if chosen %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" with form=scope %}
+    <details class="filters-more"{% if period_form.errors %} open{% endif %}>
+      <summary>Change dates</summary>
+      {% include "clinic/_form.html" with form=period_form %}
+    </details>
+    <button type="submit" class="secondary">Show</button>
+  </form>
+  <p>Closes of {{ chosen.account.name }} with cutoffs {{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }}.</p>
+  {% else %}<p>No cash account you may close.</p>{% endif %}
+{% endregion %}
+{% region "R2" "Count" %}
+  {% if chosen %}
+  <p class="muted">Enter what was counted. The expected cash is taken from the posted journal when the close is posted, and another person with cash close access reviews it.</p>
+  <form method="post" novalidate>{% csrf_token %}
+    {% form_step 1 1 "Cash close" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Post cash close for {{ chosen.account.name }}</button></div>
+  </form>
+  {% else %}<p>Nothing to count.</p>{% endif %}
+{% endregion %}
+{% region "R3" "Expected versus counted" %}
+  <table>
+    <caption>Cash closes, newest cutoff first</caption>
+    <thead><tr><th scope="col">Close</th><th scope="col" class="num">Expected</th><th scope="col" class="num">Counted</th><th scope="col" class="num">Variance</th><th scope="col">Status</th></tr></thead>
+    <tbody>
+    {% for row in closes %}
+      <tr>
+        <td data-label="Close"><a href="/money/cash-close/?close={{ row.close.pk }}">{{ row.close.document.number }}</a> (cutoff {{ row.close.cutoff_date|date:"Y-m-d" }})</td>
+        <td data-label="Expected" class="num">{{ row.expected|money }}</td>
+        <td data-label="Counted" class="num">{{ row.counted|money }}</td>
+        <td data-label="Variance" class="num">{% if row.withheld %}{{ row.variance|money }}{% else %}{{ row.close.variance_minor|money }}{% if row.close.variance_minor < 0 %} <span class="muted">(counted less than expected)</span>{% elif row.close.variance_minor > 0 %} <span class="muted">(counted more than expected)</span>{% endif %}{% endif %}</td>
+        <td data-label="Status">{% if not row.reviewed %}{% status_badge "Awaiting review" "checking" %}{% elif row.withheld %}{% status_badge "Reviewed" "held" %} <span class="muted">amounts withheld</span>{% elif row.uncorrected %}{% status_badge "Reviewed" "held" %} <span class="muted">{{ row.uncorrected|money }} uncorrected</span>{% else %}{% status_badge "Reviewed" "posted" %}{% endif %}{% if row.late and not row.late|withheld %} <span class="muted">Later postings changed the expected by {{ row.late|money }}.</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty">No closes in this period.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if withheld_note %}<p class="muted">Coverage incomplete. {{ withheld_note }}</p>{% endif %}
+{% endregion %}
+{% region "R4" "Variance" %}
+  <p class="notice"><strong>Notice:</strong> A cash close never changes stock. A variance is a difference to review; it does not prove a cause, a loss or who is responsible.</p>
+{% endregion %}
+{% endblock %}

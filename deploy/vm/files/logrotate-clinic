@@ -1,0 +1,9 @@
+/var/log/clinic/*.log {
+    weekly
+    rotate 2
+    maxsize 50M
+    compress
+    missingok
+    notifempty
+    su clinic clinic
+}

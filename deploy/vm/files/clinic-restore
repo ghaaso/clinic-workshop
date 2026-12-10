@@ -1,0 +1,136 @@
+#!/bin/bash
+# Restore one recovery set onto THIS host (a freshly provisioned VM with an empty database).
+# Usage: clinic-restore <set.tar.age> /dev/stdin      (the age identity, the recovery private key, on standard input)
+# The age identity (the recovery private key) is brought by the custodian for the restore and is
+# never stored on the host. Refuses a database that already has tables.
+#
+# Order (GT-03, GT-04, GT-08): every REFUSAL that needs no change to the host comes first and changes nothing (a mistaken
+# restore on a live host leaves its timers and its socket as they were); the host is touched only after the set's
+# hash, the manifest and the match between the set's migrations and the deployed release have been verified; from the
+# moment it is touched, ANY failure leaves the web socket disabled (not just stopped) so that a reboot cannot serve the
+# application over a half-restored or mismatched database, and the backup and cleanup timers stay stopped.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+set_file="$1"; identity="$2"
+# GS-31: the recovery key travels on standard input only (never a file on this host).
+[ "$identity" = /dev/stdin ] || { echo "refusing: pass the recovery key on standard input and name it /dev/stdin (no key file on this host)" >&2; exit 1; }
+start=$(date +%s)
+log() { printf '[restore +%ss] %s\n' "$(( $(date +%s) - start ))" "$*"; }
+
+# ---- refusals that change nothing ---------------------------------------------------------------------------------
+tables=$(runuser -u postgres -- psql -d clinic -Atc "select count(*) from pg_tables where schemaname='public'")
+[ "$tables" = "0" ] || { echo "refusing: database clinic already has $tables tables (nothing was changed; timers and socket are as they were)" >&2; exit 1; }
+
+touched=0; work=""; was_active=""
+for t in clinic-backup.timer clinic-cleanup.timer; do
+  systemctl is-active --quiet "$t" 2>/dev/null && was_active="$was_active $t"
+done
+on_exit() {
+  local rc=$?
+  if [ -n "$work" ]; then rm -rf "$work"; fi
+  if [ "$rc" != 0 ]; then
+    if [ "$touched" = 1 ]; then
+      systemctl disable --now clinic-web.socket >/dev/null 2>&1 || true
+      systemctl stop clinic-web.service >/dev/null 2>&1 || true
+      echo "RESTORE FAILED after the host was changed: the web socket is DISABLED and web is stopped (a reboot will not serve this database); the backup and cleanup timers stay stopped and disabled. Fix the cause, wipe (clinic-wipe-db) and restore again." >&2
+    elif [ -n "$was_active" ]; then
+      # shellcheck disable=SC2086
+      systemctl start $was_active >/dev/null 2>&1 || true
+    fi
+  fi
+}
+trap on_exit EXIT
+
+# The .sha256 file names the set by its original file name, so the value is compared, not the name.
+if [ -s "$set_file.sha256" ]; then
+  want="$(cut -d' ' -f1 "$set_file.sha256")"; got="$(sha256sum "$set_file" | cut -d' ' -f1)"
+  [ -n "$want" ] && [ "$want" = "$got" ] || { echo "refusing: the set's SHA-256 does not match its .sha256 file" >&2; exit 1; }
+  log "set hash verified"
+else
+  echo "WARNING: no .sha256 file beside the set; only age's authentication and the manifest hashes protect it" >&2
+fi
+work=$(mktemp -d /var/backups/clinic/.restore.XXXXXX)
+age -d -i "$identity" "$set_file" | tar -C "$work" -xf -
+(cd "$work" && sha256sum -c SHA256SUMS >/dev/null) || { echo "manifest hash check failed" >&2; exit 1; }
+log "decrypted and verified: $(grep -o '"commit": "[^"]*"' "$work/manifest.json")"
+
+# GT-08 (with GS-15): compare the code that will serve with the set's migrations BEFORE anything is loaded. The manifest lists
+# the migrations the set holds ("app.name app.name ..."); the deployed release must have none of them missing and none
+# unapplied. Otherwise nothing is touched: put the matching release in place first (deploy-release.sh <set commit> --no-migrate).
+set_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$work/manifest.json")"
+release="$(cat /srv/clinic/app/RELEASE 2>/dev/null || echo none)"
+manifest_applied="$work/manifest-applied.txt"
+sed -n 's/.*"migrations": "\([^"]*\)".*/\1/p' "$work/manifest.json" | tr ' ' '\n' | sed '/^$/d; s/\./ /' > "$manifest_applied"
+if [ ! -s "$manifest_applied" ]; then
+  echo "RESTORE NOT ACCEPTED: the set's manifest lists no migrations, so it cannot be matched with the deployed release ($release). Nothing was changed." >&2; exit 1
+fi
+out="$(python3 /opt/clinic-rig/deploy/vm/files/release_compat.py --target /srv/clinic/app --current /srv/clinic/app --applied "$manifest_applied" 2>&1 || true)"
+if ! printf '%s' "$out" | grep -q '"verdict": "none"'; then
+  printf '%s\n' "$out" >&2
+  echo "RESTORE NOT ACCEPTED: the deployed release ($release) does not match the migrations in the set (taken at $set_commit). Nothing was changed. Deploy the matching release first: deploy-release.sh $set_commit --no-migrate" >&2; exit 1
+fi
+log "the deployed release ($release) matches the migrations in the set (taken at $set_commit), compared before the load"
+
+# ---- from here the host is changed -------------------------------------------------------------------------------
+touched=1
+# GS-28: nothing scheduled may run while a restore is in progress; the socket is disabled, so it stays off across a reboot
+systemctl disable --now clinic-backup.timer clinic-cleanup.timer >/dev/null 2>&1 || true   # disabled, not only stopped: a reboot must not run a backup of a half-restored database over the good sets
+systemctl disable --now clinic-web.socket >/dev/null 2>&1 || true
+systemctl stop clinic-web.service >/dev/null 2>&1 || true
+. /etc/clinic/secrets.env
+PGPASSWORD="$CLINIC_DB_MIGRATOR_PASSWORD" pg_restore -h 127.0.0.1 -U clinic_migrator -d clinic \
+  --no-owner --single-transaction --exit-on-error "$work/clinic.dump"
+log "database restored as clinic_migrator"
+rm -rf /var/lib/clinic/documents.restored
+mkdir -p /var/lib/clinic/documents.restored
+tar -C /var/lib/clinic/documents.restored --no-same-owner -xpf "$work/documents.tar"
+rm -rf /var/lib/clinic/documents
+mv /var/lib/clinic/documents.restored/documents /var/lib/clinic/documents
+rmdir /var/lib/clinic/documents.restored
+chown -R clinic:clinic /var/lib/clinic/documents
+chmod 0750 /var/lib/clinic/documents
+log "documents restored"
+runuser -u postgres -- psql -d clinic -qc "ANALYZE"
+# F-S11-2: the database-level ACL (TEMPORARY revoked by operations 0002) is not in a dump, and the role
+# script of a freshly provisioned host grants it, so it is re-applied here and then VERIFIED together with
+# every other grant the migrations set. The application stays stopped unless all checks pass.
+runuser -u postgres -- psql -qAt -c "REVOKE TEMPORARY ON DATABASE clinic FROM PUBLIC, clinic_runtime"
+runuser -u postgres -- psql -qAt -c "ALTER ROLE clinic_migrator NOCREATEDB"
+log "re-applied: REVOKE TEMPORARY on the database; migrator without CREATEDB"
+if /usr/local/sbin/clinic-manage help verify_grants >/dev/null 2>&1; then
+  /usr/local/sbin/clinic-manage verify_grants --production || { echo "RESTORE NOT ACCEPTED: grant verification failed; the application stays stopped" >&2; exit 1; }
+  log "grants verified (verify_grants --production)"
+elif [ -e /var/lib/clinic/allow-legacy-release ]; then
+  echo "WARNING: legacy release accepted (/var/lib/clinic/allow-legacy-release): grants are NOT verified by the application" >&2
+else
+  echo "RESTORE NOT ACCEPTED: the deployed release has no verify_grants command; the application stays stopped" >&2; exit 1
+fi
+/usr/local/sbin/clinic-verify >/dev/null || { echo "RESTORE NOT ACCEPTED: ledger or journal invariants failed (clinic-verify); the application stays stopped" >&2; exit 1; }
+log "ledger, projection and journal invariants verified (clinic-verify)"
+# Compare again with the migrations the restored DATABASE actually holds (not only what the manifest says), always, even when the
+# commits match: a pre-release set taken after a migration failed part-way records the NEW commit but holds a part-migrated schema.
+applied="$(mktemp)"
+runuser -u postgres -- psql -d clinic -Atc "select app||' '||name from django_migrations" > "$applied"
+out="$(python3 /opt/clinic-rig/deploy/vm/files/release_compat.py --target /srv/clinic/app --current /srv/clinic/app --applied "$applied" 2>&1 || true)"
+rm -f "$applied"
+if ! printf '%s' "$out" | grep -q '"verdict": "none"'; then
+  printf '%s\n' "$out" >&2
+  echo "RESTORE NOT ACCEPTED: the deployed release ($release) does not match the restored database (set taken at $set_commit). The application stays stopped. Deploy the matching release first: deploy-release.sh $set_commit --no-migrate" >&2; exit 1
+fi
+if [ "$set_commit" = "$release" ]; then log "the set was taken at the deployed release ($release) and the migrations agree exactly"
+else log "the deployed release differs from the set's ($set_commit) but their migrations agree exactly"; fi
+# GS-25: every attachment row must have its file, with the recorded hash
+if [ -f /srv/clinic/app/src/clinic/documents/services.py ]; then
+  /usr/local/sbin/clinic-python /opt/clinic-rig/deploy/vm/files/verify_attachments.py || { echo "RESTORE NOT ACCEPTED: an attachment row has no matching file; the application stays stopped" >&2; exit 1; }
+  log "attachments verified (every row has its file, hash equal)"
+else
+  log "this release has no documents module (a pre-S03 release): no attachments to verify"
+fi
+# GV-03: the marker goes BEFORE the socket is enabled. The database is now the restored set's, consistent with the deployed release; a
+# crash after the removal leaves the socket disabled (nothing serves) and no marker, and a crash before it leaves a marker next to a
+# disabled socket, which the next deploy reads together with release.txt's state. Never a serving host with a marker.
+rm -f /var/lib/clinic/migration-dirty
+systemctl enable clinic-web.socket >/dev/null 2>&1
+systemctl start clinic-web.socket
+systemctl enable --now clinic-backup.timer clinic-cleanup.timer clinic-health.timer >/dev/null 2>&1
+log "complete (socket and timers started). Next: the host audit (clinic-audit) and the sign-in check by a person"

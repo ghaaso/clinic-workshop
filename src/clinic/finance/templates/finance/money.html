@@ -1,0 +1,63 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Money{% endblock %}
+{% block heading %}Money{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Account scope and period" %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" %}
+    <button type="submit">Show</button>
+  </form>
+  <dl class="facts">
+    <div class="fact-wide"><dt>Posting dates</dt><dd>{{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }}</dd></div>
+    <div class="fact-wide"><dt>Accounts</dt><dd>{% for account in accounts %}{{ account.account.name }}{% if not forloop.last %}, {% endif %}{% empty %}none you may see{% endfor %}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R3" "Money categories" %}
+  <table>
+    <caption>What you can record here</caption>
+    <thead><tr><th scope="col">Category</th><th scope="col">What it records</th><th scope="col">Open items</th></tr></thead>
+    <tbody>
+    {% for name, url, records, open_items in categories %}
+      <tr>
+        <td data-label="Category"><strong><a href="{{ url }}">{{ name }}</a></strong></td>
+        <td data-label="What it records">{{ records }}</td>
+        <td data-label="Open items">{{ open_items }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="3" class="empty">No money categories match your access.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if positions %}
+  <table>
+    <caption>Cash positions from the posted journal (transfers shown apart from cash in and out)</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col" class="num">Opening</th><th scope="col" class="num">Cash in</th><th scope="col" class="num">Cash out</th><th scope="col" class="num">Transfers in</th><th scope="col" class="num">Transfers out</th><th scope="col" class="num">Closing</th></tr></thead>
+    <tbody>
+    {% for p in positions %}
+      <tr>
+        <td data-label="Account">{{ p.cash.account.name }}</td>
+        <td data-label="Opening" class="num">{{ p.opening|money }}</td>
+        <td data-label="Cash in" class="num">{{ p.cash_in|money }}</td>
+        <td data-label="Cash out" class="num">{{ p.cash_out|money }}</td>
+        <td data-label="Transfers in" class="num">{{ p.transfers_in|money }}</td>
+        <td data-label="Transfers out" class="num">{{ p.transfers_out|money }}</td>
+        <td data-label="Closing" class="num">{{ p.closing|money }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+  {% if withheld_note %}<p class="muted">Coverage incomplete. {{ withheld_note }}</p>{% endif %}
+{% endregion %}
+{% region "R4" "To check and related" %}
+  {% if sees.receipts or sees.closes or sees.expenses %}
+  <dl class="facts">
+    {% if sees.receipts %}<div><dt>Unclassified receipts</dt><dd>{{ summary.unclassified_count }} ({{ summary.unclassified_total|money }})</dd></div>{% endif %}
+    {% if sees.closes %}<div><dt>Variance awaiting review</dt><dd>{{ summary.awaiting_review_count }} close{{ summary.awaiting_review_count|pluralize }} ({{ summary.awaiting_review_variance|money }})</dd></div>
+    <div><dt>Reviewed, left to correct</dt><dd>{{ summary.to_correct_count }} close{{ summary.to_correct_count|pluralize }} ({{ summary.to_correct_total|money }})</dd></div>
+    {% if summary.reviewed_withheld_count %}<div><dt>Reviewed, amounts withheld</dt><dd>{{ summary.reviewed_withheld_count }} close{{ summary.reviewed_withheld_count|pluralize }}; whether anything is left to correct is withheld too</dd></div>{% endif %}{% endif %}
+    {% if sees.expenses %}<div><dt>Expenses awaiting payment</dt><dd>{{ summary.expenses_open_count }} ({{ summary.expenses_open_due|money }})</dd></div>{% endif %}
+  </dl>
+  {% endif %}
+  <p class="muted">Supplier payments and unallocated supplier remainders are not shown here yet. A variance is a difference to review; it never changes stock.</p>
+{% endregion %}
+{% endblock %}

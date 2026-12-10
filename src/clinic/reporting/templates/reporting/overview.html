@@ -1,0 +1,35 @@
+{% extends "clinic/base.html" %}{% load ui_tags reporting_tags %}
+{% block title %}Overview{% endblock %}
+{% block heading %}Overview{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Freshness and coverage" %}
+  {% include "reporting/_envelope.html" %}
+{% endregion %}
+{% region "R2" "Where to look first" %}
+  {% if first %}
+  <p><strong>{{ first.count }}</strong> item{{ first.count|pluralize }} to look at in {{ first.label }}.</p>
+  <div class="actions"><a class="button" href="{{ first.url }}">Open the first exception: {{ first.label }}</a></div>
+  {% else %}<p>Nothing needs attention in the categories you can see.</p>{% endif %}
+{% endregion %}
+{% region "R3" "Categories" %}
+  <table>
+    <caption class="visually-hidden">Overview categories</caption>
+    <thead><tr><th scope="col">Category</th><th scope="col" class="num">Exceptions</th><th scope="col">What it holds</th></tr></thead>
+    <tbody>
+    {% for category in categories %}
+      <tr>
+        <td data-label="Category"><strong><a href="{{ category.url }}">{{ category.label }}</a></strong></td>
+        <td data-label="Exceptions" class="num">{{ category.count }}</td>
+        <td data-label="What it holds">{{ category.holds }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="3" class="empty">No overview category matches your access.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% region "R4" "Unknown, excluded and left out" %}
+  {% for line in coverage_lines %}{% if forloop.first %}<ul>{% endif %}<li>{{ line }}</li>{% if forloop.last %}</ul>{% endif %}{% empty %}<p class="muted">Nothing is unknown or excluded.</p>{% endfor %}
+  {% for item in omitted %}<p class="notice"><strong>Notice:</strong> Left out for you: {{ item }}.</p>{% endfor %}
+  <p class="muted">Counts are exceptions to look at, not scores of anyone's work.</p>
+{% endregion %}
+{% endblock %}

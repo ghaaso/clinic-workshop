@@ -1,0 +1,8 @@
+{% load reporting_tags %}
+<dl class="facts">
+{% for figure in report.figures %}
+  <div><dt>{{ figure.label }}</dt><dd>{% report_figure figure %}{% if figure.unit %} {{ figure.unit }}{% endif %}</dd>{% if figure.note %}<dd class="muted">{{ figure.note }}</dd>{% endif %}{% if figure.link %}<dd><a href="{{ figure.link }}">The lines behind it<span class="visually-hidden">: {{ figure.label }}</span></a></dd>{% endif %}</div>
+{% empty %}
+  <div><dt>Figures</dt><dd><span class="placeholder">none for these filters</span></dd></div>
+{% endfor %}
+</dl>

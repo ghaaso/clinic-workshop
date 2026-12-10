@@ -1,0 +1,14 @@
+{% load reporting_tags %}
+<table>
+  <caption class="visually-hidden">{{ report.title }}</caption>
+  <thead><tr>{% for column in report.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in report.rows %}
+    <tr>
+      {% for column in report.columns %}{% report_cell column row forloop.first %}{% endfor %}
+    </tr>
+  {% empty %}
+    <tr><td colspan="{{ report.columns|length|default:1 }}" class="empty">{{ report.empty_text|default:"Nothing matches these filters." }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

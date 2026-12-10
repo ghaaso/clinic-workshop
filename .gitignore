@@ -1,0 +1,27 @@
+# Local/generated files; existing sources and durable workflow evidence stay tracked.
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+venv/
+.env
+.env.*
+!.env.example
+!.env.*.example
+tmp/
+.worktrees/
+
+# Separate learning-resource work shares this directory and owns its outputs.
+/output/learning-design-review/
+
+# Editor/OS scratch files.
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# Clinic application (S00): local runtime output.
+/var/

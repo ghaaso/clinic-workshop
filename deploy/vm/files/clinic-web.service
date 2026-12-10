@@ -1,0 +1,32 @@
+[Unit]
+Description=Clinic web (gunicorn, fail-closed production settings, runtime database role only)
+Requires=clinic-web.socket
+After=network.target postgresql@17-main.service clinic-web.socket
+
+[Service]
+User=clinic
+Group=clinic
+EnvironmentFile=/etc/clinic/web.env
+EnvironmentFile=/etc/clinic/gunicorn.env
+Environment=DJANGO_SETTINGS_MODULE=clinic.settings.production
+Environment=PYTHONPATH=/srv/clinic/app/src
+Environment=PYTHONDONTWRITEBYTECODE=1
+WorkingDirectory=/srv/clinic/app
+# No --bind: gunicorn takes the socket systemd passes (LISTEN_FDS). Naming fd://3 as well makes
+# gunicorn open fd 3 twice and close it after the first, so the second open fails (EBADF).
+ExecStart=/srv/clinic/venv/bin/gunicorn clinic.wsgi:application --workers ${GUNICORN_WORKERS} --timeout 30 --graceful-timeout 30 --max-requests 2000 --max-requests-jitter 200
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+ReadWritePaths=/var/lib/clinic/documents /var/log/clinic
+
+[Install]
+WantedBy=multi-user.target

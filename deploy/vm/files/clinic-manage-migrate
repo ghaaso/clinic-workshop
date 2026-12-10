@@ -1,0 +1,9 @@
+#!/bin/sh
+# The migration runner: a separate one-off process with the migrator role's credentials and the
+# production_migrate settings (the only settings that have the migrator alias).
+# Usage: clinic-manage-migrate migrate --database migrator [...]
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+exec systemd-run --quiet --wait --pipe --collect --uid=clinic --gid=clinic \
+  --property=EnvironmentFile=/etc/clinic/migrate.env \
+  --setenv=DJANGO_SETTINGS_MODULE=clinic.settings.production_migrate --setenv=PYTHONDONTWRITEBYTECODE=1 \
+  --working-directory=/srv/clinic/app /srv/clinic/venv/bin/python manage.py "$@"

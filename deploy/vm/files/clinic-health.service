@@ -1,0 +1,7 @@
+[Unit]
+Description=Clinic health and backup heartbeat document (for an off-host watcher)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/clinic-health
+Nice=10

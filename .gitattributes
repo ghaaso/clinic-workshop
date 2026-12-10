@@ -1,0 +1,4 @@
+# Preserve source, provenance and historical document bytes across checkouts.
+* -text
+# Git's hook interpreter requires LF script lines.
+tools/git-hooks/* text eol=lf

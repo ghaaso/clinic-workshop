@@ -1,0 +1,20 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Temporary password{% endblock %}
+{% block heading %}Temporary password for {{ person.full_name }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Account" %}
+  <dl class="facts">
+    <div><dt>Name</dt><dd>{{ person.full_name }}</dd></div>
+    <div><dt>Username</dt><dd>{{ person.username }}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Hand over" %}
+  <p>Give this temporary password to {{ person.full_name }} in person. It is shown only now and is not stored.</p>
+  <p><code class="secret">{{ temporary }}</code></p>
+  <div class="actions">
+    <a class="button" href="/people/{{ person.pk }}/access/">Continue to access</a>
+  </div>
+{% endregion %}
+{% region "R4" "Note" %}<p class="notice"><strong>Notice:</strong> They must choose their own password at first sign-in, which signs out every other session.</p>{% endregion %}
+{% endblock %}

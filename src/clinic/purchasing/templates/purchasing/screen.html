@@ -1,0 +1,74 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% comment %}
+One purchasing screen in the four-region budget (A16, T23). The view passes r1 to r4 as plain
+data; a region the view does not pass is not drawn. R1: facts [[label, value]] or text. R2:
+text, a form (one step of at most four fields) and actions ({label, url} or {label, reason}
+for an unavailable action). R3: a table (columns, rows of {label, text, url?} cells, filters,
+empty text). R4: notices ({kind, text}) and links ({label, url}).
+
+Presentation rules (docs/application/ui-design.md, sections 3 and 4):
+- A step's next action sits in the same row as the form's button (P-20), as a secondary link, so
+  the step reads as one task; without a form the actions have a row of their own.
+- R2 has one primary action: the form's submit when there is a form, otherwise the first action
+  that has a link and is not marked secondary by the view (the ifchanged below is true once,
+  for that action); every other linked action is secondary, and a screen with no such action
+  has no filled button. An action without a url is shown unavailable, with its reason as text.
+- R2's heading is hidden when it would only repeat the form's button or the page heading
+  (cut removes the repeated text; nothing left means it was a repeat).
+- In R3 the cells labelled Status or State are badges, and the quantity columns are .num,
+  in the cells and in their column headings (the same list is used for both).
+- Every notice starts with its kind in words; the text the view gives is never changed.
+{% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% if r1 %}{% region "R1" r1.label %}
+  {% if r1.text %}<p>{{ r1.text }}</p>{% endif %}
+  {% if r1.facts %}<dl class="facts">{% for fact in r1.facts %}<div{% if fact.1|length > 24 %} class="fact-wide"{% endif %}><dt>{{ fact.0 }}</dt><dd>{% if fact.0 == "Status" %}{% status_badge fact.1 %}{% else %}{{ fact.1 }}{% endif %}</dd></div>{% endfor %}</dl>{% endif %}
+{% endregion %}{% endif %}
+{% if r2 %}{% with button=submit_label|default:"" step_slice=step_total|yesno:":0,:" %}{% with r2_title=r2.label|cut:button|cut:heading|cut:"Primary actions"|cut:"Primary action"|slice:step_slice|yesno:"shown,hidden" %}{% region "R2" r2.label title=r2_title %}
+  {% if r2.text %}<p>{{ r2.text }}</p>{% endif %}
+  {% if form %}
+  <form method="post"{% if multipart %} enctype="multipart/form-data"{% endif %} novalidate>{% csrf_token %}
+    {% if step_total %}
+    {% form_step step_number step_total step_label %}{% include "clinic/_form.html" %}{% endform_step %}
+    {% else %}
+    {% include "clinic/_form.html" %}
+    {% endif %}
+    <div class="actions">
+      <button type="submit">{{ submit_label|default:"Save" }}</button>
+      {% if cancel_url %}<a class="button secondary" href="{{ cancel_url }}">Cancel</a>{% endif %}
+      {% for action in r2.actions %}
+      {% if action.url %}<a class="button secondary" href="{{ action.url }}">{{ action.label }}</a>
+      {% else %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-{{ forloop.counter }}">{{ action.label }}</button><span class="help" id="why-{{ forloop.counter }}">Unavailable: {{ action.reason }}</span></span>{% endif %}
+      {% endfor %}
+    </div>
+  </form>
+  {% endif %}
+  {% if r2.actions and not form %}<div class="actions">{% for action in r2.actions %}
+    {% if action.url %}<a class="button{% if form or action.secondary %} secondary{% else %}{% ifchanged "first linked action" %}{% else %} secondary{% endifchanged %}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% else %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-{{ forloop.counter }}">{{ action.label }}</button><span class="help" id="why-{{ forloop.counter }}">Unavailable: {{ action.reason }}</span></span>{% endif %}
+  {% endfor %}</div>{% endif %}
+{% endregion %}{% endwith %}{% endwith %}{% endif %}
+{% if r3 %}{% region "R3" r3.label %}
+  {% if r3.filters %}<p class="applied"><span class="applied-label">Applied:</span> {{ r3.filters|join:"; " }}.</p>{% endif %}
+  {% with numeric="|Ordered|Received|Cancelled|Open|Offered|Accepted|Rejected|Quantity|On-hand (all locations)|Open order quantity|Review level|Times requested|Lines|Total|Amount|Age|" %}
+  <table>
+    <caption class="visually-hidden">{{ r3.label }}</caption>
+    <thead><tr>{% for column in r3.columns %}{% with key="|"|add:column|add:"|" %}<th scope="col"{% if key in numeric %} class="num"{% endif %}>{{ column }}</th>{% endwith %}{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in r3.rows %}
+      <tr>{% for cell in row %}{% with key="|"|add:cell.label|add:"|" %}<td data-label="{{ cell.label }}"{% if key in numeric %} class="num"{% endif %}>{% if cell.url %}<a href="{{ cell.url }}">{% if cell.label == "Status" or cell.label == "State" %}{% status_badge cell.text %}{% else %}{{ cell.text }}{% endif %}</a>{% elif cell.label == "Status" or cell.label == "State" %}{% status_badge cell.text %}{% else %}{{ cell.text }}{% endif %}</td>{% endwith %}{% endfor %}</tr>
+    {% empty %}
+      <tr><td colspan="{{ r3.columns|length }}" class="empty">{{ r3.empty_text }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endwith %}
+{% endregion %}{% endif %}
+{% if r4 %}{% region "R4" r4.label %}
+  {% for notice in r4.notices %}<p class="notice {{ notice.kind }}"{% if notice.kind == "ok" %} role="status"{% endif %}><strong>{% if notice.kind == "error" %}Error{% elif notice.kind == "warn" %}Warning{% elif notice.kind == "ok" %}Done{% else %}Notice{% endif %}:</strong> {{ notice.text }}</p>{% endfor %}
+  {% if r4.links %}<ul class="related">{% for link in r4.links %}<li>{% if link.url %}<a href="{{ link.url }}">{{ link.label }}</a>{% else %}{{ link.label }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+{% endregion %}{% endif %}
+{% endblock %}

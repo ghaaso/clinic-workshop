@@ -1,0 +1,10 @@
+[Unit]
+Description=Clinic documents cleanup hourly
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

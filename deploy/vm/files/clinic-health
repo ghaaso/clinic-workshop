@@ -1,0 +1,34 @@
+#!/bin/bash
+# Health and backup heartbeat for a SECOND MACHINE to watch (operations-and-costs.md: external HTTPS
+# readiness and backup-age checks must originate off the VM). Runs every minute from clinic-health.timer
+# as root and writes /var/lib/clinic-heartbeat/health.json atomically; nginx serves that file at a path
+# that holds a random token (/etc/clinic/heartbeat.token; see clinic-heartbeat.conf). The document has
+# timestamps, a state word per check, the age of the newest complete recovery set and disk use: no
+# business data, no names, no amounts. The watcher decides: it alerts when the document itself is stale
+# (this machine or its timer is down), when a check is not "ok", or when the backup is older than 4 hours.
+# This script only reports; it never repairs anything.
+set -uo pipefail
+out=/var/lib/clinic-heartbeat; mkdir -p "$out"
+now=$(date -u +%FT%TZ); now_s=$(date +%s)
+state() { if "$@" >/dev/null 2>&1; then echo ok; else echo fail; fi; }
+db=$(state runuser -u postgres -- psql -d clinic -Atc 'select 1')
+web=$(state systemctl is-active --quiet clinic-web.socket)
+first_host="$(grep '^DJANGO_ALLOWED_HOSTS=' /etc/clinic/web.env | cut -d= -f2 | cut -d, -f1)"
+code=$(curl -ks --max-time 10 -o /dev/null -w '%{http_code}' -H "Host: $first_host" https://127.0.0.1/login/ || true)
+[ "$code" = 200 ] && https=ok || https=fail
+nginx=$(state systemctl is-active --quiet nginx)
+disk=$(df --output=pcent /var | tail -1 | tr -dc 0-9)
+inode=$(df --output=ipcent /var | tail -1 | tr -dc 0-9)
+mem_avail=$(awk '/MemAvailable/ {print int($2/1024)}' /proc/meminfo)
+oom=$(journalctl -k --since "-24h" --no-pager 2>/dev/null | grep -ci 'out of memory\|oom-kill' || true)
+backup_done="" ; backup_age=-1
+if [ -s /var/lib/clinic/last-backup.json ]; then
+  backup_done=$(sed -n 's/.*"completed_utc":"\([^"]*\)".*/\1/p' /var/lib/clinic/last-backup.json)
+  [ -n "$backup_done" ] && backup_age=$(( now_s - $(date -d "$backup_done" +%s) ))
+fi
+release=$(sed -n 's/^commit=//p' /var/lib/clinic/release.txt 2>/dev/null | head -c 12)
+tmp=$(mktemp "$out/.health.XXXXXX")
+cat > "$tmp" <<JSON
+{"checked_utc":"$now","database":"$db","web_socket":"$web","nginx":"$nginx","https_login_page":"$https","http_code":"$code","disk_percent_used":${disk:-0},"inode_percent_used":${inode:-0},"memory_available_mb":${mem_avail:-0},"oom_kills_24h":${oom:-0},"last_complete_backup_utc":"$backup_done","backup_age_seconds":$backup_age,"release":"$release"}
+JSON
+chmod 0644 "$tmp"; mv -f "$tmp" "$out/health.json"

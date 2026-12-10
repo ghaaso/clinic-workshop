@@ -1,0 +1,16 @@
+{% load ui_tags %}{% comment %}
+An S08 table (UI design section 4, gate G08-13): `t` has label (the caption, visually hidden
+because it repeats the region label), an optional visible caption that adds information, columns,
+num (the columns holding amounts, right-aligned), rows of cells and empty_text. A cell has label
+and text, and optionally url, num, status (a status_badge kind) or remove (an inline form).
+{% endcomment %}<table>
+  {% if t.caption %}<caption>{{ t.caption }}</caption>{% else %}<caption class="visually-hidden">{{ t.label }}</caption>{% endif %}
+  <thead><tr>{% for column in t.columns %}<th scope="col"{% if column in t.num %} class="num"{% endif %}>{{ column }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in t.rows %}
+    <tr>{% for cell in row %}<td data-label="{{ cell.label }}"{% if cell.num %} class="num"{% endif %}>{% if cell.remove %}<form method="post" class="inline-form">{% csrf_token %}{% for pair in cell.remove.hidden %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endfor %}<button type="submit" class="secondary">{{ cell.remove.label }}</button></form>{% elif cell.status %}{% status_badge cell.text cell.status %}{% elif cell.url %}<a href="{{ cell.url }}">{{ cell.text }}</a>{% else %}{{ cell.text }}{% endif %}</td>{% endfor %}</tr>
+  {% empty %}
+    <tr><td colspan="{{ t.columns|length }}" class="empty">{{ t.empty_text }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>

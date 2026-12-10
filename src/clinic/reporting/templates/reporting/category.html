@@ -1,0 +1,16 @@
+{% extends "clinic/base.html" %}{% load ui_tags reporting_tags %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Freshness" %}
+  {% include "reporting/_envelope.html" %}
+{% endregion %}
+{% for card in cards %}
+{% if forloop.counter == 1 %}{% region "R2" card.report.title %}{% include "reporting/_card.html" with report=card.report rows_shown=card.rows_shown full_url=card.full_url %}{% endregion %}{% endif %}
+{% if forloop.counter == 2 %}{% region "R3" card.report.title %}{% include "reporting/_card.html" with report=card.report rows_shown=card.rows_shown full_url=card.full_url %}{% endregion %}{% endif %}
+{% if forloop.counter == 3 %}{% region "R4" card.report.title %}{% include "reporting/_card.html" with report=card.report rows_shown=card.rows_shown full_url=card.full_url %}
+  {% for label, url in related %}{% if forloop.first %}<ul class="related">{% endif %}<li><a href="{{ url }}">{{ label }}</a></li>{% if forloop.last %}</ul>{% endif %}{% endfor %}
+{% endregion %}{% endif %}
+{% endfor %}
+{% endblock %}

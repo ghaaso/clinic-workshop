@@ -1,0 +1,35 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}History{% endblock %}
+{% block heading %}History{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Date window and scope" %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" %}
+    <button type="submit">Show</button>
+  </form>
+  <p>Posting dates {{ start|date:"Y-m-d" }} to {{ end|date:"Y-m-d" }} &middot; only documents your access covers.</p>
+{% endregion %}
+{% region "R3" "Posted documents" %}
+  <table>
+    <caption>Posted documents, newest first{% if truncated %} (first {{ rows|length }}; narrow the window for more){% endif %}</caption>
+    <thead><tr><th scope="col">Number</th><th scope="col">Type</th><th scope="col">Status</th><th scope="col">Posted by</th><th scope="col">Posted at</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Number"><a href="/history/{{ row.document.pk }}/">{{ row.document.number }}</a></td>
+        <td data-label="Type">{{ row.label }}</td>
+        <td data-label="Status">{% if row.status == "reversed" %}{% status_badge "Reversed" "info" %}{% else %}{% status_badge row.status|capfirst "posted" %}{% endif %}</td>
+        <td data-label="Posted by">{{ row.document.posted_by.full_name|default:row.document.posted_by.username }}</td>
+        <td data-label="Posted at">{{ row.document.posted_at|date:"Y-m-d H:i" }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty">Nothing posted in this window.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% region "R4" "Reversals and related" %}
+  <h3>Recent reversals</h3>
+  <ul class="related">{% for reversal in recent_reversals %}<li><a href="/history/{{ reversal.pk }}/">{{ reversal.number }}</a> reverses <a href="/history/{{ reversal.reversal_of_id }}/">{{ reversal.reversal_of.number }}</a>: {{ reversal.reason }}</li>{% empty %}<li class="muted">None.</li>{% endfor %}</ul>
+  <p class="muted">Reconciliation and case history will appear here in a later version.</p>
+{% endregion %}
+{% endblock %}

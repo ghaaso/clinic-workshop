@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ledger invariants and data fingerprints (read-only, runtime role). See verify_invariants.py.
+# Usage: clinic-verify [--fingerprint pk|row]
+exec /usr/local/sbin/clinic-python /opt/clinic-rig/deploy/vm/files/verify_invariants.py "$@"

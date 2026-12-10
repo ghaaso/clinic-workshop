@@ -1,0 +1,12 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Signed in{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block heading %}You are signed in{% endblock %}
+{% block regions %}
+{% region "R1" "Your access" %}
+  <p>Your access does not include any page yet.</p>
+{% endregion %}
+{% region "R2" "What to do" %}
+  <p>Ask the person who manages access to give you what your work needs.</p>
+{% endregion %}
+{% endblock %}

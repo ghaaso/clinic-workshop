@@ -1,0 +1,8 @@
+#!/bin/sh
+# Run a Python script with the application importable, under the production settings, as the clinic user.
+# Usage: clinic-python <script.py> [args...]
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+exec systemd-run --quiet --wait --pipe --collect --uid=clinic --gid=clinic \
+  --property=EnvironmentFile=/etc/clinic/web.env \
+  --setenv=DJANGO_SETTINGS_MODULE=clinic.settings.production --setenv=PYTHONPATH=/srv/clinic/app/src \
+  --setenv=PYTHONDONTWRITEBYTECODE=1 --working-directory=/srv/clinic/app /srv/clinic/venv/bin/python "$@"

@@ -1,0 +1,8 @@
+[Unit]
+Description=Clinic recovery set (database dump, documents, manifest; age-encrypted)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/clinic-backup
+Nice=10
+IOSchedulingClass=idle

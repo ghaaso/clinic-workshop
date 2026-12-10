@@ -1,0 +1,49 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% comment %}
+One S08 pay screen in the four-region budget (A16, T23), shaped like the S06 supplier screens.
+The view passes r1 to r4 as plain data and a region it does not pass is not drawn. R1: text and
+facts [[label, value]]. R2: text, facts, an optional table (what is being approved), blocks (each
+one <form> of one form step of at most four visible fields, hidden pairs and a submit label, or
+a reason why it is unavailable) and actions ({label, url} or {label, reason}). R3: a table.
+R4: notices ({kind, text}), an optional table and links. Section 4 of the UI design: a fact
+value longer than 24 characters spans the row (fact-wide), and an unavailable block or action
+is a disabled button described by its reason (action-unavailable).
+{% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% if r1 %}{% region "R1" r1.label %}
+  {% if r1.text %}<p>{{ r1.text }}</p>{% endif %}
+  {% if r1.facts %}<dl class="facts">{% for fact in r1.facts %}<div{% if fact.1|length > 24 %} class="fact-wide"{% endif %}><dt>{{ fact.0 }}</dt><dd>{{ fact.1 }}</dd></div>{% endfor %}</dl>{% endif %}
+{% endregion %}{% endif %}
+{% if r2 %}{% region "R2" r2.label %}
+  {% if r2.text %}<p>{{ r2.text }}</p>{% endif %}
+  {% if r2.facts %}<dl class="facts">{% for fact in r2.facts %}<div{% if fact.1|length > 24 %} class="fact-wide"{% endif %}><dt>{{ fact.0 }}</dt><dd>{{ fact.1 }}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if r2.table %}{% include "people/_table.html" with t=r2.table %}{% endif %}
+  {% for piece in r2.blocks %}
+  <form method="{{ piece.method|default:'post' }}"{% if piece.action %} action="{{ piece.action }}"{% endif %} novalidate>{% if piece.method != "get" %}{% csrf_token %}{% endif %}
+    {% for step in piece.steps %}{% form_step step.number step.total step.label %}{% include "clinic/_form.html" with form=step.form %}{% endform_step %}{% endfor %}
+    {% for pair in piece.hidden %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endfor %}
+    <div class="actions">
+      {% if piece.disabled %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-block-{{ forloop.counter }}">{{ piece.submit }}</button><span class="help" id="why-block-{{ forloop.counter }}">Unavailable: {{ piece.disabled }}</span></span>
+      {% else %}<button type="submit"{% if not forloop.first %} class="secondary"{% endif %}>{{ piece.submit }}</button>{% endif %}
+      {% if piece.cancel %}<a class="button secondary" href="{{ piece.cancel }}">Cancel</a>{% endif %}
+    </div>
+  </form>
+  {% endfor %}
+  {% if r2.actions %}<div class="actions">{% for action in r2.actions %}
+    {% if action.url %}<a class="button{% if r2.blocks or not forloop.first %} secondary{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% else %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-{{ forloop.counter }}">{{ action.label }}</button><span class="help" id="why-{{ forloop.counter }}">Unavailable: {{ action.reason }}</span></span>{% endif %}
+  {% endfor %}</div>{% endif %}
+{% endregion %}{% endif %}
+{% if r3 %}{% region "R3" r3.label %}
+  {% include "people/_table.html" with t=r3 %}
+{% endregion %}{% endif %}
+{% if r4 %}{% region "R4" r4.label %}
+  {% for notice in r4.notices %}<p class="notice {{ notice.kind }}"{% if notice.kind == "ok" or notice.kind == "checking" %} role="status"{% endif %}><strong>{% if notice.kind == "error" %}Error{% elif notice.kind == "warn" %}Warning{% elif notice.kind == "ok" %}Done{% else %}Notice{% endif %}:</strong> {{ notice.text }}</p>{% endfor %}
+  {% if r4.text %}<p>{{ r4.text }}</p>{% endif %}
+  {% if r4.table %}{% include "people/_table.html" with t=r4.table %}{% endif %}
+  {% if r4.links %}<ul class="related">{% for link in r4.links %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>{% endfor %}</ul>{% endif %}
+{% endregion %}{% endif %}
+{% endblock %}

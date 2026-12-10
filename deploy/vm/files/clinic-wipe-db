@@ -1,0 +1,26 @@
+#!/bin/bash
+# Empty the application database and the documents root so that clinic-restore can restore a set onto this host
+# (the restore boundary, or a drill). DESTRUCTIVE: it drops the database `clinic`. Run as root ON THE VM:
+#   clinic-wipe-db --yes-destroy-database-clinic
+# It DISABLES the socket (not only stops it), stops the web process and the backup and cleanup timers, drops and recreates the database owned by
+# clinic_migrator with no access for PUBLIC and CONNECT for clinic_runtime (TEMPORARY is NOT granted: clinic-restore
+# re-applies and verifies the revoke anyway), and empties /var/lib/clinic/documents. It never touches the roles,
+# /etc/clinic, the recovery sets in /var/backups/clinic or the releases.
+set -euo pipefail
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+[ "${1:-}" = "--yes-destroy-database-clinic" ] || { echo "refusing: this drops the database. Pass --yes-destroy-database-clinic" >&2; exit 2; }
+systemctl disable --now clinic-backup.timer clinic-cleanup.timer >/dev/null 2>&1 || true   # not merely stopped: after a reboot a backup of the EMPTY database would rotate the good sets away
+systemctl disable --now clinic-web.socket >/dev/null 2>&1 || true   # stays off across a reboot until clinic-restore (or a deploy) succeeds
+systemctl stop clinic-web.service 2>/dev/null || true
+runuser -u postgres -- psql -qAt \
+  -c "DROP DATABASE IF EXISTS clinic WITH (FORCE)" \
+  -c "CREATE DATABASE clinic OWNER clinic_migrator ENCODING 'UTF8' TEMPLATE template0" \
+  -c "REVOKE ALL ON DATABASE clinic FROM PUBLIC" \
+  -c "GRANT CONNECT ON DATABASE clinic TO clinic_runtime"
+# the drills pass --like-the-role-script to give the runtime role TEMPORARY back, as a freshly provisioned host has it,
+# so that clinic-restore's re-apply and verify of the revoke is exercised (F-S11-2)
+if [ "${2:-}" = "--like-the-role-script" ]; then
+  runuser -u postgres -- psql -qAt -c "GRANT TEMPORARY ON DATABASE clinic TO clinic_runtime"
+fi
+find /var/lib/clinic/documents -mindepth 1 -delete
+echo "database clinic recreated empty; documents root emptied; web, socket and timers stopped"

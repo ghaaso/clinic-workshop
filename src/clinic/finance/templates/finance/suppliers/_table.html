@@ -1,0 +1,15 @@
+{% comment %}A labelled table: `t` has label (the caption, visually hidden because it repeats the region label), columns, rows of cells, optional filters and empty_text. Money and quantity columns are .num, in the cells and their headings; a cell labelled Status is a badge.{% endcomment %}{% load ui_tags %}
+{% if t.filters %}<p class="applied"><span class="applied-label">Applied:</span> {{ t.filters|join:"; " }}.</p>{% endif %}
+{% with numeric="|Amount|Still due|Quantity billed|Unbilled before|Over|Delivered|Remaining|Pending|Quantity|Line|" %}
+<table>
+  <caption class="visually-hidden">{{ t.label }}</caption>
+  <thead><tr>{% for column in t.columns %}{% with key="|"|add:column|add:"|" %}<th scope="col"{% if key in numeric %} class="num"{% endif %}>{{ column }}</th>{% endwith %}{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in t.rows %}
+    <tr>{% for cell in row %}{% with key="|"|add:cell.label|add:"|" %}<td data-label="{{ cell.label }}"{% if key in numeric %} class="num"{% endif %}>{% if cell.remove %}<form method="post" class="inline-form">{% csrf_token %}{% for pair in cell.remove.hidden %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endfor %}<button type="submit" class="secondary">{{ cell.remove.label }}</button></form>{% elif cell.url %}<a href="{{ cell.url }}">{% if cell.label == "Status" %}{% status_badge cell.text %}{% else %}{{ cell.text }}{% endif %}</a>{% elif cell.label == "Status" %}{% status_badge cell.text %}{% else %}{{ cell.text }}{% endif %}</td>{% endwith %}{% endfor %}</tr>
+  {% empty %}
+    <tr><td colspan="{{ t.columns|length }}" class="empty">{{ t.empty_text }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endwith %}

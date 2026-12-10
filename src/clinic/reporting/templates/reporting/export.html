@@ -1,0 +1,36 @@
+{% extends "clinic/base.html" %}{% load ui_tags reporting_tags %}
+{% block title %}Export{% endblock %}
+{% block heading %}Export{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Filter and cutoff manifest" %}
+  {% if report %}
+  {% include "reporting/_envelope.html" %}
+  <p class="muted">The file holds this report as an export reads it: without the complete cash history and without pay, whatever you may read on screen. It is generated when you download it, with its own generated time, and it is stored unchanged with this manifest.</p>
+  {% else %}<p>Choose a report to export. Its filters and cutoff are recorded with the file, and the file is kept.</p>{% endif %}
+{% endregion %}
+{% region "R2" "Export a report" %}
+  {% if report %}
+  <form method="post">{% csrf_token %}
+    {% for name, value in hidden %}<input type="hidden" name="{{ name }}" value="{{ value }}">{% endfor %}
+    <div class="actions"><button type="submit">Export CSV: {{ report.title }}</button></div>
+  </form>
+  {% elif choices %}
+  <form method="get">
+    <div class="field">
+      <label for="id_metric">Report</label>
+      <select name="metric" id="id_metric">{% for key, title in choices %}<option value="{{ key }}">{{ title }}</option>{% endfor %}</select>
+    </div>
+    <div class="actions"><button type="submit">Choose</button></div>
+  </form>
+  {% else %}
+  <p class="muted">No report is open to you for export.</p>
+  {% endif %}
+{% endregion %}
+{% region "R4" "What is not exported" %}
+  {% if pay_notice %}<p class="notice"><strong>Notice:</strong> Pay is never exported. A pay export would need its own grant, which does not exist.</p>{% endif %}
+  <p class="muted">A salary-paying cash account, and any figure that would include its movements, is never in a file.</p>
+  {% for note in refusals %}<p class="muted">{{ note }}</p>{% endfor %}
+  {% if back %}<ul class="related"><li><a href="{{ back }}">Back to History</a></li></ul>{% endif %}
+{% endregion %}
+{% endblock %}

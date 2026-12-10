@@ -1,0 +1,8 @@
+#!/bin/sh
+# manage.py under the fail-closed production settings as the unprivileged clinic user (runtime
+# database role only). Usage: clinic-manage <manage.py arguments>
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+exec systemd-run --quiet --wait --pipe --collect --uid=clinic --gid=clinic \
+  --property=EnvironmentFile=/etc/clinic/web.env \
+  --setenv=DJANGO_SETTINGS_MODULE=clinic.settings.production --setenv=PYTHONDONTWRITEBYTECODE=1 \
+  --working-directory=/srv/clinic/app /srv/clinic/venv/bin/python manage.py "$@"

@@ -1,0 +1,31 @@
+# Ruff settings for the staging rig's scripts (nearest-config resolution: this file governs deploy/).
+# The application gate runs `ruff check .` from the root, so these files are linted too; they keep the
+# project's line length, target and base rule set, and drop the rules written for application code:
+# console scripts print, run subprocesses, build SQL from fixed identifier lists and use /tmp on the VM.
+extend = "../pyproject.toml"
+
+[lint]
+extend-ignore = [
+    "T201",   # print: these are console tools
+    "S603", "S607",  # subprocess with fixed argv (ssh, psql on the VM)
+    "S608",   # SQL from fixed table/column names read out of the catalogue
+    "S108",   # /tmp paths on the VM
+    "S101",   # assert in drill helpers
+    "S311",   # random for synthetic data, not secrets
+    "S324",   # md5 as a fingerprint, not a password hash
+    "S105", "S106",  # synthetic test values that look like passwords
+    "DTZ",    # naive local dates for synthetic business dates
+    "RUF012", # mutable class attributes in Locust user classes
+    "B904",   # raise inside except without from, in drill helpers
+]
+
+[lint.per-file-ignores]
+# Drill helpers written by the drill subagents: long evidence and SQL strings; the documents drill sets
+# permissive modes on purpose (it tests cleanup against them); the probe swallows transient socket
+# errors by design and records the outcome itself.
+"drills/**/*.py" = ["E501"]
+"drills/f_posix/documents_links.py" = ["S103"]
+"drills/g_security/probe.py" = ["S110"]
+# S11 helpers: long docstrings and operator-facing messages (the watcher prints one sentence per alert).
+"vm/files/*.py" = ["E501"]
+"monitor/*.py" = ["E501"]

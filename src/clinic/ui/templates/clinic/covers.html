@@ -1,0 +1,39 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Your cover{% endblock %}
+{% block heading %}Your cover{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Context" %}
+  <dl class="facts">
+    <div><dt>As of</dt><dd>{{ as_of|date:"Y-m-d H:i T" }}</dd></div>
+    <div><dt>In force now</dt><dd>{{ in_force }}</dd></div>
+    <div class="fact-wide"><dt>Shown</dt><dd>Active covers and those that ended in the last {{ history_days }} days</dd></div>
+  </dl>
+{% endregion %}
+{% region "R3" "Cover you lent and cover lent to you" %}
+  <table>
+    <caption class="visually-hidden">Cover you lent and cover lent to you</caption>
+    <thead><tr><th scope="col">Direction</th><th scope="col">Person</th><th scope="col">Capability</th><th scope="col">From</th><th scope="col">Until</th><th scope="col">Status</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Direction">{{ row.direction }}</td>
+        <td data-label="Person">{{ row.person }}</td>
+        <td data-label="Capability">{% if row.meaning %}{{ row.meaning }} <span class="muted">({{ row.capability }})</span>{% else %}{{ row.capability }}{% endif %}</td>
+        <td data-label="From">{{ row.starts_at|date:"Y-m-d H:i T" }}</td>
+        <td data-label="Until">{{ row.ends_at|date:"Y-m-d H:i T" }}</td>
+        <td data-label="Status">{% status_badge row.status %}</td>
+        <td data-label="Action">{% if row.end_url %}<a href="{{ row.end_url }}">End this cover now</a>{% else %}<span class="muted">None</span>{% endif %}</td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="7" class="empty">No cover lent by you or to you in this window.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if more %}<p class="muted">Only the latest {{ rows|length }} are shown.</p>{% endif %}
+{% endregion %}
+{% region "R4" "About cover" %}
+  {% for row in ending_soon %}<p class="notice warn"><strong>Warning:</strong> Cover for {{ row.capability }} ({{ row.direction|lower }}, {{ row.person }}) ends {{ row.ends_at|date:"Y-m-d H:i T" }}.</p>{% endfor %}
+  <p class="muted">Cover is access lent by someone who holds it themselves. It ends by itself, ends early if the lender stops holding it, is never passed on again, and restricted powers cannot be lent. Whoever lent it can end it here; adding cover for someone else is done by the person who manages access.</p>
+{% endregion %}
+{% endblock %}

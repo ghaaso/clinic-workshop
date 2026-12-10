@@ -1,0 +1,32 @@
+{% extends "clinic/base.html" %}{% load ui_tags reporting_tags %}
+{% block title %}{{ report.title }}{% endblock %}
+{% block heading %}{{ report.title }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "What this report covers" %}
+  {% include "reporting/_envelope.html" %}
+{% endregion %}
+{% region "R2" "Figures" %}
+  {% include "reporting/_figures.html" %}
+  {% if can_export %}<div class="actions"><a class="button" href="{{ export_url }}">Export this report</a></div>{% endif %}
+{% endregion %}
+{% region "R3" r3_label %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" %}
+    <button type="submit">Show</button>
+  </form>
+  <p class="applied"><span class="applied-label">Applied:</span> {{ report.applied_filters|filters_text }}, up to {{ report.page_size }} per page.</p>
+  {% include "reporting/_table.html" %}
+  {% if report.next_cursor %}<p class="pager"><a href="{{ next_url }}" class="button secondary" rel="next">Next page</a></p>{% endif %}
+{% endregion %}
+{% region "R4" "Coverage and related" %}
+  {% include "reporting/_coverage.html" %}
+  {% for note in report.notes %}<p class="muted">{{ note }}</p>{% endfor %}
+  <p class="muted"><strong>Basis:</strong> {{ report.basis }} <strong>Display rule:</strong> {{ report.display_rule }}</p>
+  <ul class="related">
+    {% if transactions_url %}<li><a href="{{ transactions_url }}">See the included transactions</a></li>{% endif %}
+    {% for label, url in report.detail_links %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}
+    <li><a href="{{ json_url }}">This report as JSON</a></li>
+  </ul>
+{% endregion %}
+{% endblock %}

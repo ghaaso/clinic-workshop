@@ -1,0 +1,6 @@
+source_row,source_name,source_strength,source_form,source_unit_text,proposed_sku,proposed_display_name,proposed_strength_text,proposed_dosage_form,base_unit,quantum,pack_label,units_per_pack,expiry_format_seen,category,decision,same_as_sku,reviewer,notes
+1,SYN Paracetamol,500 mg,tablet,strip of 10,SYN-2001,SYN Paracetamol,500 mg,tablet,tablet,1,strip,10,day,SYN analgesic,new,,SYN Reviewer,Example row (synthetic)
+2,SYN Paracetamol,250 mg,tablet,strip of 10,SYN-2002,SYN Paracetamol,250 mg,tablet,tablet,1,strip,10,month,SYN analgesic,new,,SYN Reviewer,Same name as row 1 with a different strength: flagged for attention not merged
+3,SYN Paracetamol,500 mg,tablet,box,,,,,,,,,,,same_as,SYN-2001,SYN Reviewer,Written differently by the clinic; decided to be the same product
+4,SYN Syrup,5 mg/5 ml,syrup,bottle,SYN-2003,SYN Syrup,5 mg/5 ml,syrup,ml,0.5,bottle,100,none,SYN liquid,new,,SYN Reviewer,Fractional step because it is a liquid
+5,SYN Half Tablet,10 mg,tablet,half strip,SYN-2004,SYN Half Tablet,10 mg,tablet,tablet,1,half strip,1/2,day,,new,,SYN Reviewer,Example of a row the check refuses (a fractional tablet)

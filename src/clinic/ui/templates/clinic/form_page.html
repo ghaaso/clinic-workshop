@@ -1,0 +1,28 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}{{ heading }}{% endblock %}
+{% block layout %}narrow{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% if context_text %}{% region "R1" "Context" %}<p>{{ context_text }}</p>{% endregion %}{% endif %}
+{% with r2_title=form_label|yesno:"shown,hidden" %}{% region "R2" form_label|default:heading title=r2_title %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if hidden_version %}<input type="hidden" name="version" value="{{ hidden_version }}">{% endif %}
+    {% if step_total %}
+    {% form_step step_number step_total step_label %}{% include "clinic/_form.html" %}{% endform_step %}
+    {% else %}
+    {% include "clinic/_form.html" %}
+    {% endif %}
+    <div class="actions">
+      <button type="submit"{% if danger %} class="danger"{% endif %}>{{ submit_label|default:"Save" }}</button>
+      {% if cancel_url %}<a class="button secondary" href="{{ cancel_url }}">Cancel</a>{% endif %}
+    </div>
+  </form>
+{% endregion %}{% endwith %}
+{% if notices or links %}
+{% region "R4" "Notes and links" %}
+  {% for notice in notices %}<p class="notice"><strong>Notice:</strong> {{ notice }}</p>{% endfor %}
+  {% if links %}<ul class="related">{% for link in links %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>{% endfor %}</ul>{% endif %}
+{% endregion %}
+{% endif %}
+{% endblock %}

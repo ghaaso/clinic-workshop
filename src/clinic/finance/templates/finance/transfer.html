@@ -1,0 +1,35 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Internal transfer{% endblock %}
+{% block heading %}Internal transfer{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Accounts" %}
+  <dl class="facts">
+    <div class="fact-wide"><dt>Between the clinic's own accounts</dt><dd>{% for account in accounts %}{{ account.account.name }}{% if not forloop.last %}, {% endif %}{% empty %}none you may use{% endfor %}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Transfer details" %}
+  {% if accounts|length > 1 %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% form_step 1 1 "Transfer" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Post internal transfer</button><a class="button secondary" href="/money/">Cancel</a></div>
+  </form>
+  {% else %}<p>A transfer needs two accounts you may use.</p>{% endif %}
+{% endregion %}
+{% region "R4" "Separate from cash in and out" %}
+  <p class="notice"><strong>Notice:</strong> An internal transfer moves money between accounts. It is not a receipt, an expense or a payment, and the total across accounts does not change.</p>
+  <table>
+    <caption>Recent transfers</caption>
+    <thead><tr><th scope="col">Transfer</th><th scope="col">From and to</th><th scope="col" class="num">Amount</th></tr></thead>
+    <tbody>
+    {% for row in recent %}
+      <tr>
+        <td data-label="Transfer">{{ row.document.number }} ({{ row.transfer_date|date:"Y-m-d" }})</td>
+        <td data-label="From and to">{{ row.source.account.name }} to {{ row.target.account.name }}</td>
+        <td data-label="Amount" class="num">{{ row.amount_minor|money }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="3" class="empty">No transfers yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% endblock %}

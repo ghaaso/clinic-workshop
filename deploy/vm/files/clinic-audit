@@ -1,0 +1,66 @@
+#!/bin/bash
+# Host posture check (F-S11-1, S11 amendment 1): files, ownership, modes, secrets and the database
+# roles' attributes, as the provisioning script sets them. Exits non-zero on any FAIL, so provisioning,
+# the release script and the restore script can all call it. Run as root on the VM:  clinic-audit
+# The role GRANT layout (tables, sequences, functions, default privileges, TEMPORARY) is checked by the
+# application's own command, `clinic-manage verify_grants --production`, which this script also runs when
+# the application is deployed.
+set -uo pipefail
+[ "$(id -u)" = 0 ] || exec sudo -n "$0" "$@"
+fails=0
+ok()   { printf 'PASS  %s\n' "$*"; }
+bad()  { printf 'FAIL  %s\n' "$*"; fails=$((fails + 1)); }
+mode() { stat -c '%a %U:%G' "$1" 2>/dev/null || echo missing; }
+expect() { # path, "mode owner:group", label
+  local got; got=$(mode "$1")
+  [ "$got" = "$2" ] && ok "$3 ($got)" || bad "$3: expected $2, found $got"
+}
+expect /var/lib/clinic/documents "750 clinic:clinic" "documents root mode and owner"
+[ ! -L /var/lib/clinic/documents ] && ok "documents root is a real directory, not a symlink (the cleanup refuses a link)" || bad "documents root is a symlink"
+expect /etc/clinic/web.env "640 root:clinic" "web environment file"
+expect /etc/clinic/migrate.env "600 root:root" "migrator environment file"
+expect /etc/clinic/secrets.env "600 root:root" "generated secrets file"
+expect /var/backups/clinic "750 root:root" "backup directory"
+grep -q 'MIGRATOR' /etc/clinic/web.env && bad "web.env holds a migrator variable" || ok "web.env holds no migrator variable"
+if grep -rqsIE 'AGE-SECRET-KEY[-]' /etc /root /home /opt /tmp /var/lib/clinic /var/backups/clinic /var/lib/clinic-heartbeat /var/log/clinic 2>/dev/null; then bad "an age private key is on this host"; else ok "no age private key on this host (recipients file holds public keys only)"; fi
+grep -q '^age1' /etc/clinic/backup-recipients.txt && ok "backup recipient is an age public key" || bad "backup recipient file has no age public key"
+attrs=$(runuser -u postgres -- psql -Atc "select rolname||':'||rolsuper::int||rolcreatedb::int||rolcreaterole::int||rolreplication::int||rolinherit::int from pg_roles where rolname in ('clinic_migrator','clinic_runtime') order by 1" 2>/dev/null | paste -sd' ')
+[ "$attrs" = "clinic_migrator:00001 clinic_runtime:00000" ] \
+  && ok "roles: migrator has no CREATEDB, CREATEROLE, SUPERUSER or REPLICATION; runtime is NOINHERIT with none of them ($attrs)" \
+  || bad "role attributes (super,createdb,createrole,replication,inherit) differ: $attrs"
+[ "$(runuser -u postgres -- psql -Atc "select pg_get_userbyid(datdba) from pg_database where datname='clinic'")" = clinic_migrator ] && ok "database owner is clinic_migrator" || bad "database owner is not clinic_migrator"
+# Releases older than S02/S11 (the upgrade drills deploy them on purpose) lack operations 0002 and verify_grants: the audit
+# accepts that ONLY while /var/lib/clinic/allow-legacy-release exists (made and removed by the drills h and m, never by hand).
+LEGACY=/var/lib/clinic/allow-legacy-release
+if [ "$(runuser -u postgres -- psql -Atc "select has_database_privilege('clinic_runtime','clinic','TEMPORARY')")" = f ]; then ok "runtime role has no TEMPORARY on the database"
+elif [ -e "$LEGACY" ]; then printf 'INFO  runtime role has TEMPORARY: accepted only because %s exists (an upgrade drill deploying an old release)
+' "$LEGACY"
+else bad "runtime role can create temporary tables (REVOKE TEMPORARY ... FROM PUBLIC, clinic_runtime)"; fi
+# durability: the development container runs PostgreSQL non-durable (fsync off); a host must never. Checked as the clinic
+# database sees it (a per-database setting applies there), and the per-database and per-role overrides are listed from the
+# catalog (GT-09: a setting on a role such as clinic_runtime is not visible from the postgres role's own session).
+dur="$(runuser -u postgres -- psql -d clinic -Atc "select current_setting('fsync')||','||current_setting('synchronous_commit')||','||current_setting('full_page_writes')" 2>/dev/null)"
+[ "$dur" = "on,on,on" ] && ok "PostgreSQL is durable in the clinic database (fsync, synchronous_commit, full_page_writes all on)" || bad "PostgreSQL durability settings are not all on in the clinic database: $dur"
+over="$(runuser -u postgres -- psql -Atc "select coalesce(string_agg(coalesce(r.rolname,'(any role)')||' in '||coalesce(d.datname,'(any database)')||': '||c, '; '), '') from pg_db_role_setting s left join pg_roles r on r.oid = s.setrole left join pg_database d on d.oid = s.setdatabase, unnest(s.setconfig) c where c ~* '^(fsync|synchronous_commit|full_page_writes)='" 2>/dev/null)"
+[ -z "$over" ] && ok "no per-database or per-role override of fsync, synchronous_commit or full_page_writes (pg_db_role_setting)" || bad "durability setting overridden per database or role: $over"
+listen=$(ss -Hltn | awk '{print $4}' | sort -u | paste -sd' ')
+echo "$listen" | grep -Eq '(^| )(0\.0\.0\.0|\[::\]|\*):(5432|8000)( |$)' && bad "database or application port listens on all interfaces: $listen" || ok "no database or application port on a public interface ($listen)"
+ufw status | grep -q '^Status: active' && ok "firewall active" || bad "firewall not active"
+for t in clinic-backup.timer clinic-cleanup.timer clinic-health.timer; do
+  systemctl is-enabled --quiet "$t" 2>/dev/null && ok "$t enabled" || bad "$t not enabled"
+  # once an application is deployed the timers must also be RUNNING (a restore or a release stops them while it works)
+  if [ -f /srv/clinic/app/RELEASE ]; then
+    systemctl is-active --quiet "$t" 2>/dev/null && ok "$t active" || bad "$t is enabled but not active"
+  fi
+done
+if [ -x /srv/clinic/venv/bin/python ] && [ -f /srv/clinic/app/RELEASE ]; then
+  if /usr/local/sbin/clinic-manage help verify_grants >/dev/null 2>&1; then
+    /usr/local/sbin/clinic-manage verify_grants --production && ok "application grant verification passed" || bad "application grant verification failed (output above)"
+  elif [ -e "$LEGACY" ]; then
+    printf 'INFO  this release predates verify_grants: accepted only because %s exists
+' "$LEGACY"
+  else
+    bad "the deployed release has no verify_grants command, so its grants cannot be verified"
+  fi
+fi
+[ "$fails" = 0 ] && { echo "clinic-audit: all checks passed"; exit 0; } || { echo "clinic-audit: $fails FAIL"; exit 1; }

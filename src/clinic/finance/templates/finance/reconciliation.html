@@ -1,0 +1,31 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Control reconciliation{% endblock %}
+{% block heading %}Control reconciliation{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "As of" %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" %}
+    <button type="submit">Show</button>
+  </form>
+  <p>As of {{ as_of|date:"Y-m-d" }}: each control account in the posted journal against the same balance rebuilt from its records. Read only; the answer for a date does not change when later dates are posted.</p>
+{% endregion %}
+{% region "R3" "Control accounts" %}
+  <table>
+    <caption>{% if differences %}{{ differences }} difference{{ differences|pluralize }} to look into{% else %}No differences{% endif %}</caption>
+    <thead><tr><th scope="col">Control</th><th scope="col" class="num">Journal</th><th scope="col" class="num">Records</th><th scope="col" class="num">Difference</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Control">{{ row.name }}</td>
+        <td data-label="Journal" class="num">{{ row.journal|money }}</td>
+        <td data-label="Records" class="num">{{ row.records|money }}</td>
+        <td data-label="Difference" class="num">{% if row.differs %}{% status_badge "Differs" %} {{ row.difference|money }}{% elif row.withheld %}None <span class="muted">(balances withheld)</span>{% else %}None{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if not sees_all %}<p class="muted">The receipt and correction controls include cash accounts you may not see, so they are left out.</p>{% endif %}
+  {% if withheld_note %}<p class="muted">Coverage incomplete. {{ withheld_note }}</p>{% endif %}
+{% endregion %}
+{% endblock %}

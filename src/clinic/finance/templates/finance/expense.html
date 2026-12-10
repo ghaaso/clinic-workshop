@@ -1,0 +1,45 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Expense{% endblock %}
+{% block heading %}Expense{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Category scope and source account" %}
+  {% if chosen %}
+  <p>Paying from: {{ chosen.account.name }}. One category per expense; direct entry, no supplier invoice.</p>
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" with form=scope %}
+    <button type="submit" class="link-button">Use this account</button>
+  </form>
+  {% else %}<p>One category per expense; direct entry, no supplier invoice.</p>
+  <p>No cash account you may use: an expense can be recorded, not paid.</p>{% endif %}
+{% endregion %}
+{% region "R2" "Expense details" %}
+  {% if has_categories %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% form_step 1 1 "Expense" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions">
+      <button type="submit" name="action" value="accrue">Post expense (payment later)</button>
+      {% if may_pay %}<button type="submit" name="action" value="pay" class="secondary">Post expense and pay now from {{ chosen.account.name }}</button>{% endif %}
+    </div>
+  </form>
+  {% else %}<p>No expense category is set up yet. Someone with clinic settings access adds categories.</p>{% endif %}
+{% endregion %}
+{% region "R4" "Payment separate or combined" %}
+  {% if page_error %}<p class="notice error" role="alert"><strong>Error:</strong> {{ page_error.message }}</p>{% endif %}
+  <p class="notice"><strong>Notice:</strong> An expense records what is owed. A payment is a separate event: cash leaving an account. The combined action posts both, as two linked documents.</p>
+  <table>
+    <caption>Expenses awaiting payment, oldest first</caption>
+    <thead><tr><th scope="col">Expense</th><th scope="col">Category and payee</th><th scope="col" class="num">Due</th><th scope="col">Pay</th></tr></thead>
+    <tbody>
+    {% for row, due, pay_key in open_expenses %}
+      <tr>
+        <td data-label="Expense">{{ row.document.number }}{% if row.due_date %} (due {{ row.due_date|date:"Y-m-d" }}){% endif %}</td>
+        <td data-label="Category and payee">{{ row.category.name }}, {{ row.payee.name }}</td>
+        <td data-label="Due" class="num">{% if due is None %}Withheld: paid in part from an account you may not see{% else %}{{ due|money }}{% endif %}</td>
+        <td data-label="Pay">{% if due is None %}Paid from there only{% elif may_pay %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="pay_open"><input type="hidden" name="expense" value="{{ row.pk }}"><input type="hidden" name="account" value="{{ chosen.pk }}"><input type="hidden" name="amount_minor" value="{{ due }}"><input type="hidden" name="key" value="{{ pay_key }}"><button type="submit" class="secondary">Pay {{ due|money }} from {{ chosen.account.name }}</button></form>{% else %}<span class="muted">Unavailable: your access does not include paying (money.pay).</span>{% endif %}</td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="empty">No expense is awaiting payment.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% endblock %}

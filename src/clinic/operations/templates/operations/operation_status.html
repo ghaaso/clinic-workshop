@@ -1,0 +1,25 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Operation status{% endblock %}
+{% block heading %}Operation status{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Operation" %}
+  <dl class="facts">
+    <div class="fact-wide"><dt>Outcome</dt><dd>{% if document %}Posted as {{ document.number }}{% elif state == "in_progress" %}Still checking{% else %}Not posted{% endif %}</dd></div>
+    <div class="fact-wide"><dt>Reference</dt><dd class="muted">{{ key }}</dd></div>
+    <div class="fact-wide"><dt>Checked</dt><dd>{{ checked_at|date:"Y-m-d H:i:s" }}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Check again" title="hidden" %}
+  <div class="actions"><a class="button{% if document %} secondary{% endif %}" href="/operations/{{ key }}/">Check again</a></div>
+{% endregion %}
+{% region "R4" "Result" %}
+  {% if document %}
+  <div class="banner ok" role="status"><p><strong>Done:</strong> Posted as <strong>{{ document.number }}</strong> ({{ label }}), posting date {{ document.posting_date|date:"Y-m-d" }}.</p><p>Keep this number; your access does not include the document's detail page.</p></div>
+  {% elif state == "in_progress" %}
+  <div class="banner checking" role="status"><p><strong>Notice:</strong> Checking whether this was posted. The submission is still being processed; do not send it again.</p></div>
+  {% else %}
+  <div class="banner info" role="status"><p><strong>Notice:</strong> Not posted. Nothing was recorded under this key for you.</p><p>You can send the same form again: it keeps the same key, so it cannot post twice.</p></div>
+  {% endif %}
+{% endregion %}
+{% endblock %}

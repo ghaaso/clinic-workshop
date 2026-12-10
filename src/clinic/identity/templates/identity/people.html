@@ -1,0 +1,46 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}People{% endblock %}
+{% block heading %}People{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Context" %}<p>Everyone with an account. Each person signs in with their own account.</p>{% endregion %}
+{% region "R2" "New account" %}
+  <div class="actions">
+    <a class="button" href="/people/new/">Add a person</a>
+  </div>
+{% endregion %}
+{% region "R3" "People" %}
+  <table>
+    <caption>People and what they can use now</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col">Username</th><th scope="col">Status</th><th scope="col">Second step</th><th scope="col" class="num">Capabilities now</th><th scope="col"><span class="visually-hidden">Open</span></th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Name">{{ row.person.full_name }}</td>
+        <td data-label="Username">{{ row.person.username }}</td>
+        <td data-label="Status">{% if row.person.is_active %}{% status_badge "Active" %}{% else %}{% status_badge "Access ended" %}{% endif %}{% if row.person.must_change_password %} <span class="muted">(temporary password)</span>{% endif %}</td>
+        <td data-label="Second step">{% if row.person.mfa_enrolled %}{% status_badge "Set up" %}{% else %}{% status_badge "Not set up" %}{% endif %}</td>
+        <td data-label="Capabilities now" class="num">{{ row.effective_count }}</td>
+        <td data-label="Action"><a href="/people/{{ row.person.pk }}/access/">Access for {{ row.person.full_name }}</a></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">No accounts match. Add the first person.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% region "R4" "Pending and expiring" %}
+  <h3>Awaiting confirmation</h3>
+  {% if awaiting %}
+  <ul class="related">
+    {% for grant in awaiting %}<li>{{ grant.capability_id }} for {{ grant.user.full_name }}, made by {% if grant.granted_by %}{{ grant.granted_by.full_name }}{% else %}the console{% endif %}. <a href="/people/grants/{{ grant.pk }}/review/">Confirm</a></li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">Nothing awaits confirmation.</p>{% endif %}
+  <h3>Cover ending within 3 days</h3>
+  {% if ending_soon %}
+  <ul class="related">
+    {% for cover in ending_soon %}<li>{{ cover.delegate.full_name }} covers {{ cover.delegator.full_name }} ({{ cover.capability_id }}) until {{ cover.ends_at|date:"Y-m-d H:i" }}.</li>{% endfor %}
+  </ul>
+  {% else %}<p class="muted">No cover is ending soon.</p>{% endif %}
+{% endregion %}
+{% endblock %}

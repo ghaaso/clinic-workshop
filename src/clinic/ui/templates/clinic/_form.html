@@ -1,0 +1,35 @@
+{% comment %}
+Accessible form body: error summary with links to the fields, a label per field, then help text,
+then the inline error, then the control (the phone keyboard covers what is below a field, so the
+hint comes before typing). Help and errors are tied by aria-describedby (ClinicForm). Pass `form`.
+{% endcomment %}
+{% if form.errors %}
+<div class="errorlist" role="alert" tabindex="-1" id="error-summary">
+  {% if form.non_field_errors and form.errors|length == 1 %}<p><strong>This could not be done:</strong></p>
+  {% else %}<p><strong>Please correct {{ form.errors|length }} thing{{ form.errors|length|pluralize }}:</strong></p>{% endif %}
+  <ul>
+    {% for field in form %}{% for error in field.errors %}
+    <li><a href="#{{ field.id_for_label }}">{{ field.label }}: {{ error }}</a></li>
+    {% endfor %}{% endfor %}
+    {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+</div>
+{% endif %}
+{% for field in form.visible_fields %}
+{% if field.widget_type == "checkbox" %}
+<div class="field field-checkbox">
+  {{ field }}
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.help_text %}<p class="help" id="{{ field.id_for_label }}_help">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="errorlist" id="{{ field.id_for_label }}_error"><strong>Error:</strong> {{ error }}</p>{% endfor %}
+</div>
+{% else %}
+<div class="field">
+  <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+  {% if field.help_text %}<p class="help" id="{{ field.id_for_label }}_help">{{ field.help_text }}</p>{% endif %}
+  {% for error in field.errors %}<p class="errorlist" id="{{ field.id_for_label }}_error"><strong>Error:</strong> {{ error }}</p>{% endfor %}
+  {{ field }}
+</div>
+{% endif %}
+{% endfor %}
+{% for field in form.hidden_fields %}{{ field }}{% endfor %}

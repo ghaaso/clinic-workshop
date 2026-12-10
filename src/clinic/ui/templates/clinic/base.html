@@ -1,0 +1,60 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>{% block title %}Clinic{% endblock %} - Clinic{% if synthetic_only %} (synthetic data){% endif %}</title>
+  <link rel="stylesheet" href="{% static 'clinic/app.css' %}">
+</head>
+<body class="layout-{% block layout %}wide{% endblock %}">
+  <a class="skip-link" href="#main">Skip to main content</a>
+  <header class="site-header">
+    <div class="masthead">
+      <p class="brand">Clinic{% if synthetic_only %} <span class="badge">synthetic data only</span>{% endif %}</p>
+      {% if account %}
+      <nav aria-label="Account" class="account">
+        <details class="menu-group"><summary><span class="account-prefix">Signed in as</span> {{ account.name }}</summary>
+          <ul>
+            {% for item in account.items %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>{% endfor %}
+            <li>
+              <form method="post" action="/logout/" class="inline-form">{% csrf_token %}
+                <button type="submit" class="link-button">Sign out</button>
+              </form>
+            </li>
+          </ul>
+        </details>
+      </nav>
+      {% endif %}
+    </div>
+    {% if account %}
+    <div class="navbar">
+      <nav aria-label="Main" class="global-bar">
+        <ul>
+          {% for item in nav_items %}
+          {% if item.members %}
+          <li><details class="menu-group"{% if item.current %} open{% endif %}><summary{% if item.current %} class="is-current"{% endif %}>{{ item.label }}{% if item.current %}<span class="visually-hidden"> (current section)</span>{% endif %}</summary>
+            <ul>{% for member in item.members %}<li><a href="{{ member.url }}"{% if member.current %} aria-current="page"{% endif %}>{{ member.label }}</a></li>{% endfor %}</ul>
+          </details></li>
+          {% else %}
+          <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+          {% endif %}
+          {% endfor %}
+        </ul>
+      </nav>
+      {% if shortcuts %}
+      <nav aria-label="Shortcuts" class="shortcuts">
+        <span class="nav-label" aria-hidden="true">Shortcuts</span>
+        <ul>{% for shortcut in shortcuts %}<li><a href="{{ shortcut.url }}">{{ shortcut.label }}</a></li>{% endfor %}</ul>
+      </nav>
+      {% endif %}
+    </div>
+    {% endif %}
+  </header>
+  {% block breadcrumb %}{% endblock %}
+  <main id="main" tabindex="-1">
+    <h1>{% block heading %}{% endblock %}</h1>
+    {% block regions %}{% endblock %}
+  </main>
+</body>
+</html>

@@ -1,0 +1,52 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}{% if target %}Classify a cash receipt{% else %}Cash receipt{% endif %}{% endblock %}
+{% block heading %}{% if target %}Classify a cash receipt{% else %}Cash receipt{% endif %}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Account" %}
+  {% if target %}
+  <dl class="facts">
+    <div><dt>Receipt</dt><dd>{{ target.document.number }}</dd></div>
+    <div><dt>Account</dt><dd>{{ target.cash_account.account.name }}</dd></div>
+    <div><dt>Amount</dt><dd>{{ target.amount_minor|money }}</dd></div>
+    <div><dt>Received</dt><dd>{{ target.received_date|date:"Y-m-d" }}{% if target.reference %}, {{ target.get_reference_source_display }} {{ target.reference }}{% endif %}</dd></div>
+  </dl>
+  {% elif chosen %}
+  <p>Receiving into: {{ chosen.account.name }}.</p>
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" with form=scope %}
+    <button type="submit" class="link-button">Use this account</button>
+  </form>
+  {% else %}<p>No cash account you may use.</p>{% endif %}
+{% endregion %}
+{% region "R2" "Receipt details" %}
+  {% if target or chosen %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if target %}
+    {% form_step 1 1 "Classification" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Classify as a recorded sales receipt</button><a class="button secondary" href="/money/receipt/">Cancel</a></div>
+    {% else %}
+    {% form_step 1 1 "Receipt" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Post cash receipt</button><a class="button secondary" href="/money/">Cancel</a></div>
+    {% endif %}
+  </form>
+  {% endif %}
+{% endregion %}
+{% region "R4" "Unclassified receipts and sales reference" %}
+  <p class="notice"><strong>Notice:</strong> A bill-book number or patient-entry reference records this as a sales receipt. Without one, or with only a slip, the cash is recorded as unclassified until someone links it. A reference is a link, not proof of cash; the same reference is received once.</p>
+  <table>
+    <caption>Unclassified receipts ({{ unclassified_total|money }} in all)</caption>
+    <thead><tr><th scope="col">Receipt</th><th scope="col">Account</th><th scope="col" class="num">Amount</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for row in unclassified %}
+      <tr>
+        <td data-label="Receipt">{{ row.document.number }} ({{ row.received_date|date:"Y-m-d" }})</td>
+        <td data-label="Account">{{ row.cash_account.account.name }}</td>
+        <td data-label="Amount" class="num">{{ row.amount_minor|money }}</td>
+        <td data-label="Action"><a href="/money/receipt/?classify={{ row.pk }}">Classify {{ row.document.number }}</a></td>
+      </tr>
+    {% empty %}<tr><td colspan="4" class="empty">No unclassified receipts.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% endblock %}

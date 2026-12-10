@@ -1,0 +1,18 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Scope" %}<p>Clinic scope</p>{% endregion %}
+{% region "R3" "Categories" %}
+  <ul class="related">
+    <li><a href="/settings/clinic/">Clinic and locations</a></li>
+    <li><a href="/settings/item-mode/">Item mode and variance review level</a></li>
+    <li><a href="/settings/return-policy/">Return policy</a></li>
+    <li>Import: <span class="placeholder">Not available yet</span></li>
+    {% for scope in real_data %}
+    <li>Real data, {{ scope.label }}: {% if scope.on %}authorized{% else %}synthetic only{% endif %}{% if scope.latest %} ({{ scope.latest.state }} since {{ scope.latest.at|date:"Y-m-d H:i" }}, by {{ scope.latest.authorized_by }}: {{ scope.latest.reason }}){% else %} (never authorized){% endif %}. Changed only at the server console, on the owner's instruction.</li>
+    {% endfor %}
+  </ul>
+{% endregion %}
+{% endblock %}

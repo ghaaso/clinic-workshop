@@ -1,0 +1,53 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Stock{% endblock %}
+{% block heading %}Stock{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Scope" %}
+  <dl class="facts">
+    <div><dt>Location</dt><dd>{{ location }}</dd></div>
+    <div><dt>As of</dt><dd>{{ as_of|date:"Y-m-d H:i T" }}</dd></div>
+  </dl>
+{% endregion %}
+{% with r2_label=can_edit|yesno:"Add to the catalogue,Find a medicine" %}{% region "R2" r2_label %}
+  {% if can_edit %}<div class="actions"><a class="button" href="/stock/items/new/">Add item</a></div>{% else %}<p>Adding items needs catalogue editing access. Search below to see a medicine's batches and expiry.</p>{% endif %}
+{% endregion %}{% endwith %}
+{% region "R3" "Items" %}
+  <form method="get" role="search" class="filters">
+    <div class="field">
+      <label for="q">Search code, name, strength or form</label>
+      <input id="q" name="q" value="{{ applied.q }}" type="search">
+    </div>
+    <button type="submit">Search</button>
+  </form>
+  <p class="applied"><span class="applied-label">Applied:</span> search "{{ applied.q }}", up to {{ applied.page_size }} per page, active items, ordered by name.</p>
+  <table>
+    <caption class="visually-hidden">Items</caption>
+    <thead><tr><th scope="col">Name</th><th scope="col">Strength</th><th scope="col">Form</th><th scope="col">Stock unit</th><th scope="col" class="num">On-hand</th><th scope="col" class="num">Available</th></tr></thead>
+    <tbody>
+    {% for item in items %}
+      <tr>
+        <td data-label="Name"><a href="/stock/items/{{ item.pk }}/">{{ item.display_name }}</a> <span class="muted">({{ item.sku }})</span></td>
+        <td data-label="Strength">{% if item.strength_text %}{{ item.strength_text }}{% else %}<span class="placeholder">Not stated</span>{% endif %}</td>
+        <td data-label="Form">{% if item.dosage_form %}{{ item.dosage_form }}{% else %}<span class="placeholder">Not stated</span>{% endif %}</td>
+        <td data-label="Stock unit">{{ item.base_unit }}</td>
+        <td data-label="On-hand" class="num"><span class="placeholder">not yet tracked</span></td>
+        <td data-label="Available" class="num"><span class="placeholder">not yet tracked</span></td>
+      </tr>
+    {% empty %}
+      <tr><td colspan="6" class="empty">Nothing matches{% if applied.q %} "{{ applied.q }}"{% endif %}. Check the spelling or search by code.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if next_cursor %}<p class="pager"><a href="?q={{ applied.q|urlencode }}&amp;page_size={{ applied.page_size }}&amp;cursor={{ next_cursor }}" class="button secondary" rel="next">Next page</a></p>{% endif %}
+{% endregion %}
+{% region "R4" "Expiry and held stock" %}
+  <ul>
+    <li>Batches expired: {{ notices.expired }}</li>
+    <li>Batches held or quarantined (lot or expiry not verified): {{ notices.held }}</li>
+    <li>Batches expiring within {{ horizon }} days: {{ notices.soon }}</li>
+  </ul>
+  <p class="muted">Warnings for open order lines are not shown here yet.</p>
+  {% if can_export %}<ul class="related"><li><a href="/stock/batches/export.csv">Export batches (CSV)</a></li></ul>{% endif %}
+{% endregion %}
+{% endblock %}

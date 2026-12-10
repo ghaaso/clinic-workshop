@@ -1,0 +1,57 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Access for {{ person.full_name }}{% endblock %}
+{% block heading %}Access for {{ person.full_name }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Person" %}
+  <dl class="facts">
+    <div><dt>Username</dt><dd>{{ person.username }}</dd></div>
+    <div><dt>Status</dt><dd>{% if person.is_active %}{% status_badge "Active" %}{% else %}{% status_badge "Access ended" %}{% endif %}</dd></div>
+    <div><dt>Second step</dt><dd>{% if person.mfa_enrolled %}{% status_badge "Set up" %}{% else %}{% status_badge "Not set up" %}{% endif %}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Grant access" title="hidden" %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% form_step 1 1 "Grant" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions">
+      <button type="submit">Grant access</button>
+    </div>
+  </form>
+{% endregion %}
+{% region "R3" "Every grant and cover" %}
+  <table>
+    <caption>Why each assignment exists</caption>
+    <thead><tr><th scope="col">Capability</th><th scope="col">State</th><th scope="col">Reason</th><th scope="col">Made by</th><th scope="col">Confirmed by</th><th scope="col">From</th><th scope="col">Until</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Capability">{{ row.capability }} ({{ row.level }}){% if row.covering_for %}, cover for {{ row.covering_for }}{% endif %}</td>
+        <td data-label="State">{% if row.state == "effective" %}{% status_badge "Effective" "posted" %}{% elif row.state == "awaiting review" %}{% status_badge "Awaiting confirmation" "checking" %}{% else %}{% status_badge row.state|capfirst "draft" %}{% endif %}</td>
+        <td data-label="Reason">{{ row.reason }}{% if row.exception %} (exception: {{ row.exception }}){% endif %}</td>
+        <td data-label="Made by">{{ row.made_by }}</td>
+        <td data-label="Confirmed by">{{ row.reviewed_by|default:"None" }}</td>
+        <td data-label="From">{{ row.from|date:"Y-m-d H:i" }}</td>
+        <td data-label="Until">{{ row.until|date:"Y-m-d H:i"|default:"No end" }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="7" class="empty">This person has no access yet.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% region "R4" "Other actions for this person" %}
+  <p class="notice"><strong>Notice:</strong> Privileged and restricted access takes effect only after someone other than its maker and its holder confirms it, and only in a session that passed the second step.</p>
+  <h3>Change access</h3>
+  <ul class="related">
+    <li><a href="/people/{{ person.pk }}/cover/">Add cover for {{ person.full_name }}</a></li>
+    <li><a href="/people/{{ person.pk }}/reset-mfa/">Reset second step (lost authenticator and codes)</a></li>
+    <li><a href="/people/{{ person.pk }}/reset-password/">Issue a new temporary password</a></li>
+    {% for cover in covers %}{% if not cover.reviewed_at %}<li>Cover for {{ cover.delegator.full_name }} ({{ cover.capability_id }}, until {{ cover.ends_at|date:"Y-m-d H:i" }}): <a href="/people/covers/{{ cover.pk }}/review/">Confirm</a></li>{% endif %}{% endfor %}
+    {% for grant in grants %}{% if not grant.revoked_at %}{% if not grant.reviewed_at %}<li>{{ grant.capability_id }}: <a href="/people/grants/{{ grant.pk }}/review/">Confirm</a></li>{% endif %}{% if grant.review_exception_note and not grant.followup_reviewed_at %}<li>{{ grant.capability_id }}: <a href="/people/grants/{{ grant.pk }}/followup/">Record follow-up review</a></li>{% endif %}{% endif %}{% endfor %}
+  </ul>
+  <h3>End or remove</h3>
+  <ul class="related">
+    <li><a class="danger" href="/people/{{ person.pk }}/deactivate/">End access (person has left)</a></li>
+    {% for cover in covers %}<li>Cover for {{ cover.delegator.full_name }} ({{ cover.capability_id }}, until {{ cover.ends_at|date:"Y-m-d H:i" }}): <a class="danger" href="/people/covers/{{ cover.pk }}/revoke/">End now</a></li>{% endfor %}
+    {% for grant in grants %}{% if not grant.revoked_at %}<li><a class="danger" href="/people/grants/{{ grant.pk }}/revoke/">Revoke {{ grant.capability_id }}</a></li>{% if not grant.reviewed_at %}<li>{{ grant.capability_id }}: <a class="danger" href="/people/grants/{{ grant.pk }}/reject/">Reject</a></li>{% endif %}{% endif %}{% endfor %}
+  </ul>
+{% endregion %}
+{% endblock %}

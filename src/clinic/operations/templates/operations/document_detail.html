@@ -1,0 +1,66 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}{{ document.number }}{% endblock %}
+{% block heading %}{{ document.number }}: {{ label }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Document" %}
+  <dl class="facts">
+    <div><dt>Status</dt><dd>{% if status == "posted" %}{% if document.purpose == "reverse" %}{% status_badge "Posted (reversal)" "posted" %}{% else %}{% status_badge "Posted" "posted" %}{% endif %}{% elif status == "reversed" %}{% status_badge "Reversed" "info" %}{% else %}{% status_badge status|capfirst %}{% endif %}</dd></div>
+    <div><dt>Posted at</dt><dd>{{ document.posted_at|date:"Y-m-d H:i" }}</dd></div>
+    <div><dt>Posted by</dt><dd>{{ document.posted_by.full_name|default:document.posted_by.username }}</dd></div>
+    <div><dt>Posting date</dt><dd>{{ document.posting_date|date:"Y-m-d" }}</dd></div>
+    {% if document.occurred_at %}<div><dt>Event</dt><dd>{{ document.occurred_at|date:"Y-m-d H:i" }}</dd></div>{% endif %}
+    {% if document.reason %}<div class="fact-wide"><dt>Reason</dt><dd>{{ document.reason }}</dd></div>{% endif %}
+  </dl>
+  <p>Quantities in each item's stock unit; amounts in {% currency_code %}, with their decimal part.</p>
+{% endregion %}
+{% if show_reverse_form %}
+{% region "R2" "Reverse" %}
+  {% if dependents or hidden_dependents %}<p class="notice warn"><strong>Warning:</strong> This cannot be reversed yet: later postings rely on it (listed under Corrections and dependent postings).</p>{% endif %}
+  <p class="muted">A reversal is a new document that undoes every line exactly. It is refused while a later posting still relies on this one.</p>
+  {% for note in reversal_notes %}<p class="notice"><strong>Notice:</strong> {{ note }}</p>{% endfor %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% form_step 1 1 "Reverse this document" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit" class="{% if dependents or hidden_dependents %}secondary {% endif %}danger">Post reversal</button></div>
+  </form>
+{% endregion %}
+{% endif %}
+{% region "R3" "Lines" %}
+  <table>
+    <caption>Stock lines</caption>
+    <thead><tr><th scope="col">Line</th><th scope="col">Kind</th><th scope="col">Item and batch</th><th scope="col">Location</th><th scope="col" class="num">Change</th></tr></thead>
+    <tbody>
+    {% for movement in movements %}
+      <tr>
+        <td data-label="Line">{{ movement.line_no }}{% if movement.effect != "main" %} ({{ movement.effect }}){% endif %}</td>
+        <td data-label="Kind">{{ movement.kind }}</td>
+        <td data-label="Item and batch">{{ movement.item.display_name }}, lot {{ movement.batch.lot|default:"none" }}</td>
+        <td data-label="Location">{{ movement.location.name }}</td>
+        <td data-label="Change" class="num">{{ movement.delta.normalize }} {{ movement.item.base_unit }}</td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty">No stock lines.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  {% if journal_lines %}
+  <table>
+    <caption>Journal lines</caption>
+    <thead><tr><th scope="col">Account</th><th scope="col" class="num">Debit</th><th scope="col" class="num">Credit</th></tr></thead>
+    <tbody>
+    {% for line in journal_lines %}
+      <tr><td data-label="Account">{{ line.account.code }} {{ line.account.name }}</td><td data-label="Debit" class="num">{{ line.debit_minor|money }}</td><td data-label="Credit" class="num">{{ line.credit_minor|money }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endif %}
+{% endregion %}
+{% if reversal or document.reversal_of or dependents or hidden_dependents %}
+{% region "R4" "Corrections and dependent postings" %}
+  {% if reversal %}<p>Reversed by <a href="/history/{{ reversal.pk }}/">{{ reversal.number }}</a>: {{ reversal.reason }}</p>{% endif %}
+  {% if document.reversal_of %}<p>Reverses <a href="/history/{{ document.reversal_of_id }}/">{{ document.reversal_of.number }}</a>.</p>{% endif %}
+  {% if dependents or hidden_dependents %}
+  <p class="notice"><strong>Notice:</strong> Later postings rely on this document; reverse them first:</p>
+  <ul class="related">{% for other in dependents %}<li><a href="/history/{{ other.pk }}/">{{ other.number }}</a></li>{% endfor %}{% if hidden_dependents %}<li>{{ hidden_dependents }} later posting{{ hidden_dependents|pluralize }} you cannot view</li>{% endif %}</ul>
+  {% endif %}
+{% endregion %}
+{% endif %}
+{% endblock %}

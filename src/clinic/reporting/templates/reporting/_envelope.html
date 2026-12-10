@@ -1,0 +1,10 @@
+{% load reporting_tags %}
+<dl class="facts">
+  <div><dt>As of</dt><dd>{{ report.as_of|date:"Y-m-d" }}</dd></div>
+  <div><dt>Generated</dt><dd>{{ report.generated_at|date:"Y-m-d H:i" }} ({{ report.clinic_timezone }})</dd></div>
+  <div><dt>Generated (UTC)</dt><dd>{{ report.generated_at|date_utc }}</dd></div>
+  {% if report.interval %}<div><dt>Period</dt><dd>{{ report.interval.0|date:"Y-m-d" }} to {{ report.interval|inclusive_end }}</dd></div>{% endif %}
+  <div class="fact-wide"><dt>Filters applied</dt><dd>{{ report.applied_filters|filters_text }}</dd></div>
+  <div><dt>Definition</dt><dd>{{ report.title }}, version {{ report.definition_version }}</dd></div>
+  <div><dt>Coverage</dt><dd>{% if report.coverage_text %}{{ report.coverage_text }}{% else %}{{ report.coverage|capfirst }}: {{ report.unknown_count }} unknown, {{ report.withheld_count }} withheld, {{ report.excluded_count }} excluded{% endif %}</dd></div>
+</dl>

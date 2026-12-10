@@ -1,0 +1,60 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% comment %}
+One S06 supplier screen in the four-region budget (A16, T23). The view passes r1 to r4 as plain
+data and a region it does not pass is not drawn. R1: text, facts [[label, value]] and an optional
+GET scope form. R2: text, blocks (each one <form> of one form step: a Django
+form of at most four visible fields, plus hidden pairs and a submit label, or a reason why it is
+unavailable) and actions ({label, url} or {label, reason}). R3: a table. R4: notices
+({kind, text}), an optional table and links.
+
+Presentation rules (docs/application/ui-design.md, sections 3 and 4), as purchasing/screen.html:
+R2 has one primary action: the submit of the first block that is available; every other block
+button and every linked action is secondary, and a screen with blocks has no other filled
+button. An unavailable block or action is shown with its reason as text. R2's heading is hidden
+when the label is nothing but the page heading (``cut`` removes the substring, so a label that
+merely contains it stays visible). Facts labelled Status are badges. Every notice starts with
+its kind in words; the text the view gives is never changed.
+{% endcomment %}
+{% block title %}{{ heading }}{% endblock %}
+{% block heading %}{{ heading }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% if r1 %}{% region "R1" r1.label %}
+  {% if r1.text %}<p>{{ r1.text }}</p>{% endif %}
+  {% if r1.facts %}<dl class="facts">{% for fact in r1.facts %}<div{% if fact.1|length > 24 %} class="fact-wide"{% endif %}><dt>{{ fact.0 }}</dt><dd>{% if fact.0 == "Status" %}{% status_badge fact.1 %}{% else %}{{ fact.1 }}{% endif %}</dd></div>{% endfor %}</dl>{% endif %}
+  {% if r1.scope %}
+  <form method="get" class="filters">
+    {% include "clinic/_form.html" with form=r1.scope.form %}
+    <button type="submit" class="secondary">{{ r1.scope.submit }}</button>
+  </form>
+  {% endif %}
+{% endregion %}{% endif %}
+{% if r2 %}{% with r2_title=r2.label|cut:heading|yesno:"shown,hidden" %}{% region "R2" r2.label title=r2_title %}
+  {% if r2.text %}<p>{{ r2.text }}</p>{% endif %}
+  {% for piece in r2.blocks %}
+  {% with block_number=forloop.counter %}
+  <form method="{{ piece.method|default:'post' }}"{% if piece.action %} action="{{ piece.action }}"{% endif %} novalidate>{% if piece.method != "get" %}{% csrf_token %}{% endif %}
+    {% for step in piece.steps %}{% form_step step.number step.total step.label %}{% include "clinic/_form.html" with form=step.form %}{% endform_step %}{% endfor %}
+    {% for pair in piece.hidden %}<input type="hidden" name="{{ pair.0 }}" value="{{ pair.1 }}">{% endfor %}
+    <div class="actions">
+      {% if piece.disabled %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-block-{{ block_number }}">{{ piece.submit }}</button><span class="help" id="why-block-{{ block_number }}">Unavailable: {{ piece.disabled }}</span></span>
+      {% else %}<button type="submit"{% ifchanged "first available block" %}{% else %} class="secondary"{% endifchanged %}>{{ piece.submit }}</button>{% endif %}
+      {% if piece.cancel %}<a class="button secondary" href="{{ piece.cancel }}">Cancel</a>{% endif %}
+    </div>
+  </form>
+  {% endwith %}
+  {% endfor %}
+  {% if r2.actions %}<div class="actions">{% for action in r2.actions %}
+    {% if action.url %}<a class="button{% if r2.blocks or action.secondary %} secondary{% else %}{% ifchanged "first linked action" %}{% else %} secondary{% endifchanged %}{% endif %}" href="{{ action.url }}">{{ action.label }}</a>
+    {% else %}<span class="action-unavailable"><button type="button" class="secondary" disabled aria-describedby="why-{{ forloop.counter }}">{{ action.label }}</button><span class="help" id="why-{{ forloop.counter }}">Unavailable: {{ action.reason }}</span></span>{% endif %}
+  {% endfor %}</div>{% endif %}
+{% endregion %}{% endwith %}{% endif %}
+{% if r3 %}{% region "R3" r3.label %}
+  {% include "finance/suppliers/_table.html" with t=r3 %}
+{% endregion %}{% endif %}
+{% if r4 %}{% region "R4" r4.label %}
+  {% for notice in r4.notices %}<p class="notice {{ notice.kind }}"{% if notice.kind == "ok" %} role="status"{% endif %}><strong>{% if notice.kind == "error" %}Error{% elif notice.kind == "warn" %}Warning{% elif notice.kind == "ok" %}Done{% else %}Notice{% endif %}:</strong> {{ notice.text }}</p>{% endfor %}
+  {% if r4.table %}{% include "finance/suppliers/_table.html" with t=r4.table %}{% endif %}
+  {% if r4.links %}<ul class="related">{% for link in r4.links %}<li><a href="{{ link.url }}">{{ link.label }}</a></li>{% endfor %}</ul>{% endif %}
+{% endregion %}{% endif %}
+{% endblock %}

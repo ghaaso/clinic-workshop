@@ -1,0 +1,92 @@
+# Clinic application (S00 baseline). Layout and pins: docs/application/s00-decision-record.md.
+[project]
+name = "clinic"
+version = "0.0.0"
+description = "One-clinic inventory, purchasing, supplier, cash, restricted pay and reporting application (PROPOSED plan, S00 baseline)."
+requires-python = "==3.13.*"
+license = "LicenseRef-Undecided"
+dependencies = [
+    "django>=5.2.17,<5.3",
+    "psycopg[binary]>=3.2,<4",
+    # Production WSGI server; it does not run on Windows, so it is installed on Linux images only.
+    "gunicorn>=23,<24; sys_platform != 'win32'",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3,<9",
+    "pytest-django>=4.9,<5",
+    "ruff>=0.13,<0.14",
+    "mypy>=1.18,<2",
+    "django-stubs[compatible-mypy]>=5.2,<5.3",
+    "playwright>=1.64,<2",
+    "pytest-xdist>=3.8,<4",
+]
+
+[tool.uv]
+package = false
+required-version = ">=0.13"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "scripts"]
+# tests/test_context_system.py belongs to the untracked context-system line (owner decision of
+# 1 November 2026: it stays untracked in this checkout until it moves to its own repository).
+extend-exclude = [
+    "tools",
+    "tests/workflow",
+    "tests/test_context_system.py",
+    "output",
+    "archive",
+    "docs",
+    "sources",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "PT", "RUF", "DTZ", "T20"]
+ignore = []
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/*.py" = ["S101", "S603", "PT018"]
+"**/testing.py" = ["S101"]
+# Role names in DDL are validated settings, quoted with the backend's quote_name; Django's
+# migration classes use plain class attributes by convention.
+"**/migrations/*.py" = ["S608", "RUF012"]
+"scripts/*.py" = ["T201", "S603"]
+"src/clinic/devtools/*.py" = ["T201", "S603"]
+# The test image's entry point: runs inside the container, prints its progress, starts uv and the check.
+"docker/tests/*.py" = ["T201", "S603", "S606", "S607"]
+
+[tool.mypy]
+python_version = "3.13"
+mypy_path = "src"
+files = ["src", "scripts"]
+explicit_package_bases = true
+strict = true
+plugins = ["mypy_django_plugin.main"]
+
+[[tool.mypy.overrides]]
+module = ["clinic.*.migrations.*"]
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+
+[tool.django-stubs]
+django_settings_module = "clinic.settings.test"
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "clinic.settings.test"
+pythonpath = ["src"]
+testpaths = ["src"]
+# Only test_*.py modules are tests; a layout test refuses tests.py and other names (G00-05).
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+addopts = ["--strict-markers", "--strict-config", "-ra"]
+xfail_strict = true
+filterwarnings = ["error"]
+# `serial`: the test runs in the check's single-process second pass, never beside other tests.
+# Use it for a test that holds a transaction open while a second connection waits, that
+# asserts elapsed time, or that otherwise depends on the machine not being busy with the
+# other tests. docs/application/conventions.md (proposal in docs/tasks/faster-check/task.md).
+markers = ["serial: runs alone in the check's single-process second pass"]

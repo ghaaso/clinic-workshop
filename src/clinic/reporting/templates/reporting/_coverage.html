@@ -1,0 +1,4 @@
+{% if report.unknown_count %}<p class="notice"><strong>Notice:</strong> {{ report.unknown_count }} unknown. {{ report.unknown_note }}</p>{% endif %}
+{% if report.withheld_note %}<p class="notice"><strong>Notice:</strong> Coverage incomplete{% if report.withheld_count %}: {{ report.withheld_count }} withheld{% endif %}. {{ report.withheld_note }}</p>{% endif %}
+{% if report.excluded_count %}<p class="notice"><strong>Notice:</strong> {{ report.excluded_count }} excluded. {{ report.excluded_note }}</p>{% endif %}
+{% for item in report.omitted %}<p class="notice"><strong>Notice:</strong> Left out for you: {{ item }}.</p>{% endfor %}

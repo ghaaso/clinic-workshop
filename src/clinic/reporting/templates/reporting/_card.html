@@ -1,0 +1,13 @@
+{% load reporting_tags %}
+{% include "reporting/_figures.html" %}
+{% if rows_shown %}
+<table>
+  <caption class="visually-hidden">{{ report.title }}</caption>
+  <thead><tr>{% for column in report.columns %}<th scope="col"{% if column.numeric %} class="num"{% endif %}>{{ column.label }}</th>{% endfor %}</tr></thead>
+  <tbody>
+  {% for row in report.rows %}<tr>{% for column in report.columns %}{% report_cell column row forloop.first %}{% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>
+{% elif report.empty_text %}<p class="muted">{{ report.empty_text }}</p>{% endif %}
+{% include "reporting/_coverage.html" %}
+<p><a href="{{ full_url }}">See all: {{ report.title }}</a></p>

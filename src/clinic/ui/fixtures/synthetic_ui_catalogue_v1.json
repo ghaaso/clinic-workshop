@@ -1,0 +1,66 @@
+{
+  "fixture_version": "1.0.0",
+  "status": "SYNTHETIC",
+  "note": "Invented medicines and numbers for the UI track (USER-12). Not clinic records, not clinical advice. Expected values were worked out by hand, not copied from the code; src/clinic/ui/tests/test_fixtures.py replays every case against the real services.",
+  "item_identity": {
+    "items": [
+      {"sku": "SYN-1001", "display_name": "SYN Paracetamol", "strength_text": "500 mg", "dosage_form": "tablet", "base_unit": "tablet", "quantum": "1", "packs": [{"label": "strip", "units_per_pack": "10"}, {"label": "box", "units_per_pack": "100"}]},
+      {"sku": "SYN-1002", "display_name": "SYN Paracetamol", "strength_text": "250 mg", "dosage_form": "tablet", "base_unit": "tablet", "quantum": "1", "packs": [{"label": "strip", "units_per_pack": "10"}]},
+      {"sku": "SYN-1003", "display_name": "SYN Paracetamol", "strength_text": "500mg", "dosage_form": "tablet", "base_unit": "tablet", "quantum": "1", "packs": []},
+      {"sku": "SYN-1004", "display_name": "SYN Amoxicillin Syrup", "strength_text": "125 mg/5 ml", "dosage_form": "syrup", "base_unit": "ml", "quantum": "0.5", "packs": [{"label": "bottle", "units_per_pack": "100"}]}
+    ],
+    "distinct_identities": 4,
+    "explanation": "Equal names with a different strength, or the same strength written differently, are separate items. Nothing is merged."
+  },
+  "ambiguous_matches": [
+    {"entered_name": "syn   PARACETAMOL", "expected_existing_skus": ["SYN-1001", "SYN-1002", "SYN-1003"], "ui": "Warn in the related region: items with this name already exist; creation still possible if strength or form differs."},
+    {"entered_name": "SYN Amoxicillin Syrup", "expected_existing_skus": ["SYN-1004"], "ui": "Warn; a different strength or form makes a new item."},
+    {"entered_name": "SYN Unheard Of", "expected_existing_skus": [], "ui": "No warning."}
+  ],
+  "refused_duplicates": [
+    {"sku": "SYN-1005", "display_name": "  syn  PARACETAMOL ", "strength_text": "500  MG", "dosage_form": "Tablet", "expected_code": "INVALID_VALUE", "expected_message_contains": "SYN-1001"}
+  ],
+  "pack_conversion": {
+    "cases": [
+      {"sku": "SYN-1001", "pack": "strip", "entered": "10", "expected_base": "100.000000", "unit": "tablet"},
+      {"sku": "SYN-1001", "pack": "strip", "entered": "2.5", "expected_base": "25.000000", "unit": "tablet"},
+      {"sku": "SYN-1001", "pack": "box", "entered": "3", "expected_base": "300.000000", "unit": "tablet"},
+      {"sku": "SYN-1001", "pack": "strip", "entered": "0.05", "expected_code": "UNIT_PRECISION", "explanation": "0.05 strips is half a tablet"},
+      {"sku": "SYN-1004", "pack": "bottle", "entered": "2", "expected_base": "200.000000", "unit": "ml"},
+      {"sku": "SYN-1004", "pack": "ml", "entered": "0.25", "expected_code": "UNIT_PRECISION", "explanation": "the smallest step for this syrup is 0.5 ml"},
+      {"sku": "SYN-1004", "pack": "ml", "entered": "1.5", "expected_base": "1.500000", "unit": "ml"}
+    ],
+    "refused_pack_sizes": [
+      {"sku": "SYN-1001", "pack": "half strip", "units_per_pack": "1/2", "expected_code": "UNIT_PRECISION"},
+      {"sku": "SYN-1001", "pack": "third", "units_per_pack": "1/3", "expected_code": "UNIT_PRECISION"},
+      {"sku": "SYN-1001", "pack": "tiny", "units_per_pack": "2.0000001", "expected_code": "UNIT_PRECISION"},
+      {"sku": "SYN-1001", "pack": "none", "units_per_pack": "0", "expected_code": "INVALID_VALUE"}
+    ],
+    "pack_version_change": {
+      "sku": "SYN-1001",
+      "pack": "strip",
+      "versions": [{"version": 1, "units_per_pack": "10"}, {"version": 2, "units_per_pack": "12"}],
+      "entered": "10",
+      "expected_base_by_version": {"1": "100.000000", "2": "120.000000"},
+      "explanation": "A historical line keeps version 1; a new line after the change uses version 2."
+    }
+  },
+  "expiry_precision": [
+    {"printed": "2027-12-31", "lot": "SYN-LOT-A", "precision": "day", "stored_date": "2027-12-31", "display": "2027-12-31", "provenance": "verified", "checks": [{"on": "2027-12-31", "usable": true, "reason": "usable"}, {"on": "2028-01-01", "usable": false, "reason": "expired"}]},
+    {"printed": "2027-12", "lot": "SYN-LOT-B", "precision": "month", "stored_date": "2027-12-01", "display": "2027-12 (month only)", "provenance": "verified", "checks": [{"on": "2027-11-30", "usable": true, "reason": "usable"}, {"on": "2027-12-01", "usable": false, "reason": "expired (month-only expiry ends at the start of the month)"}]},
+    {"printed": "", "lot": "SYN-LOT-C", "precision": "unknown", "stored_date": null, "display": "unknown", "provenance": "unverified", "checks": [{"on": "2026-11-03", "usable": false, "reason": "held: lot or expiry not verified"}]},
+    {"printed": "2027-06-30", "lot": "", "precision": "day", "stored_date": "2027-06-30", "display": "2027-06-30", "provenance": "unverified", "checks": [{"on": "2026-11-03", "usable": false, "reason": "held: lot or expiry not verified"}]}
+  ],
+  "lot_conflict": {
+    "first": {"lot": "SYN-LOT-D", "expiry": "2027-06-30", "precision": "day", "expected_provenance": "verified"},
+    "second": {"lot": " syn-lot-d ", "expiry": "2027-09-30", "precision": "day", "expected_provenance": "quarantined", "expected_reason": "quarantined: conflicting expiry for this lot"},
+    "same_again": {"lot": "SYN-LOT-D", "expiry": "2027-06-30", "precision": "day", "expected_error": "already recorded"}
+  },
+  "unavailable_actions": [
+    {"screen": "UI-07", "action": "Change code, strength, form, stock unit or smallest step", "available": false, "state": "item in use", "text": "Unavailable: changing the code, strength, form, stock unit or smallest step. The item is in use.", "next": "Add a new pack version, or create a new item."},
+    {"screen": "UI-06", "action": "Add item", "available": false, "state": "no catalogue.edit", "text": "Adding items needs catalogue editing access.", "next": "Ask the person who manages access."},
+    {"screen": "UI-06", "action": "Export batches", "available": false, "state": "no data.export (privileged: needs a confirmed grant and the second step)", "text": "The link is not shown.", "next": "Ask the person who manages access."},
+    {"screen": "UI-07", "action": "On-hand and available", "available": false, "state": "stock postings do not exist yet", "text": "not yet tracked", "next": "Shown as a figure once stock postings exist; never as zero."},
+    {"screen": "UI-64", "action": "Item mode and review level", "available": false, "state": "later slice", "text": "not available yet (arrives with counts)", "next": "None."}
+  ]
+}

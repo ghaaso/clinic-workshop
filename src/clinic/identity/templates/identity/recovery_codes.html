@@ -1,0 +1,14 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Recovery codes{% endblock %}
+{% block heading %}Your recovery codes{% endblock %}
+{% block regions %}
+{% region "R1" "Status" %}<p>{% status_badge "Set up" %} Your second step is set up.</p>{% endregion %}
+{% region "R3" "Codes" %}
+  <p>Each code works once. They are shown only now.</p>
+  <ul class="code-list">{% for code in codes %}<li><code class="secret">{{ code }}</code></li>{% endfor %}</ul>
+  <div class="actions">
+    <a class="button" href="/start/">Continue</a>
+  </div>
+{% endregion %}
+{% region "R4" "If you lose both" %}<p class="notice"><strong>Notice:</strong> If you lose your authenticator and these codes, the person who manages access can reset your second step after confirming who you are. Your sessions end when that happens.</p>{% endregion %}
+{% endblock %}

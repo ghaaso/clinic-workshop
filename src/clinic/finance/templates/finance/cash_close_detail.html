@@ -1,0 +1,54 @@
+{% extends "clinic/base.html" %}{% load ui_tags finance_tags %}
+{% block title %}Cash close {{ row.close.document.number }}{% endblock %}
+{% block heading %}Cash close {{ row.close.document.number }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Account and cutoff" %}
+  <dl class="facts">
+    <div><dt>Account</dt><dd>{{ row.close.cash_account.account.name }}</dd></div>
+    <div><dt>Cutoff</dt><dd>{{ row.close.cutoff_date|date:"Y-m-d" }}</dd></div>
+    <div><dt>Counted by</dt><dd>{{ row.close.document.posted_by.full_name|default:row.close.document.posted_by.username }}</dd></div>
+    <div><dt>Evidence</dt><dd>{{ row.close.evidence }}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Review or correction" %}
+  {% if form %}
+  {% if not row.reviewed %}<p>{% if row.withheld %}The counted, expected and variance amounts are withheld: the account's recorded cash includes movements you may not see.{% else %}Counted {{ row.counted|money }} against expected {{ row.expected|money }}.{% endif %} Record what you checked.</p>{% endif %}
+  <form method="post" novalidate>{% csrf_token %}
+    {% if row.reviewed %}
+    {% form_step 1 1 "Authorized correction" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Post correction {% if row.uncorrected > 0 %}raising{% else %}lowering{% endif %} recorded cash</button></div>
+    {% else %}
+    {% form_step 1 1 "Review" %}{% include "clinic/_form.html" %}{% endform_step %}
+    <div class="actions"><button type="submit">Record review</button></div>
+    {% endif %}
+  </form>
+  {% elif row.superseded and not row.reviewed %}<p>A later close of this account replaces this one: its count carries this close's difference. Review the latest close.</p>
+  {% elif maker and not row.reviewed %}<p>You recorded this close; another person with cash close access reviews it.</p>
+  {% elif row.withheld %}<p>This close's amounts are withheld from you, so any correction is posted by someone who may see them (cash.full).</p>
+  {% elif row.reviewed and row.uncorrected and row.superseded %}<p>A later close of this account replaces this one: its count carries what is left here. Correct the latest close.</p>
+  {% elif maker and row.uncorrected %}<p>You recorded this close; another person with cash close access posts its correction.</p>
+  {% elif carries and row.uncorrected %}<p>You recorded an earlier close whose difference is still open, so another person with cash close access posts this correction.</p>
+  {% else %}<p>Nothing left to do: {% if row.close.variance_minor %}nothing of the variance is left to correct.{% else %}there is no variance.{% endif %}</p>{% endif %}
+{% endregion %}
+{% region "R3" "Expected versus counted" %}
+  <table>
+    <caption>Expected, counted and corrections</caption>
+    <thead><tr><th scope="col">Basis</th><th scope="col" class="num">Amount</th><th scope="col">Note</th></tr></thead>
+    <tbody>
+      <tr><td data-label="Basis">Expected (recorded cash)</td><td data-label="Amount" class="num">{{ row.expected|money }}</td><td data-label="Note">The account's posted journal when the close was recorded (no posting was then dated after the cutoff)</td></tr>
+      <tr><td data-label="Basis">Counted</td><td data-label="Amount" class="num">{{ row.counted|money }}</td><td data-label="Note">Entered by the person who counted</td></tr>
+      <tr><td data-label="Basis">Variance (counted minus expected)</td><td data-label="Amount" class="num">{% if row.withheld %}{{ row.variance|money }}{% else %}{{ row.close.variance_minor|money }}{% if row.close.variance_minor < 0 %} <span class="muted">(counted less than expected)</span>{% elif row.close.variance_minor > 0 %} <span class="muted">(counted more than expected)</span>{% endif %}{% endif %}</td><td data-label="Note">{% if not row.reviewed %}{% status_badge "Awaiting review" "checking" %}{% elif row.withheld %}{% status_badge "Reviewed" "held" %} <span class="muted">amounts withheld</span>{% elif row.uncorrected %}{% status_badge "Reviewed" "held" %} <span class="muted">{{ row.uncorrected|money }} uncorrected</span>{% else %}{% status_badge "Reviewed" "posted" %}{% endif %}</td></tr>
+      {% for c in corrections %}
+      {% if row.withheld %}<tr><td data-label="Basis">Correction</td><td data-label="Amount" class="num">{{ row.left_to_correct|money }}</td><td data-label="Note">Its document, reason and source are withheld, as its amount is</td></tr>
+      {% else %}<tr><td data-label="Basis">Correction {{ c.document.number }}</td><td data-label="Amount" class="num">{{ c.amount_minor|money }}</td><td data-label="Note">Reason: {{ c.reason }}; source: {{ c.source }}</td></tr>{% endif %}
+      {% endfor %}
+      <tr><td data-label="Basis">Uncorrected variance</td><td data-label="Amount" class="num">{{ row.left_to_correct|money }}</td><td data-label="Note">This close's own difference less its own corrections; later postings do not change it. {% if row.late|withheld %}Late entries: withheld, as the expected amount is{% elif row.late %}Late entries: postings dated on or before the cutoff, recorded after the close, changed the expected by {{ row.late|money }}; the next close counts them{% else %}No late entries for this cutoff{% endif %}</td></tr>
+    </tbody>
+  </table>
+  {% if withheld_note %}<p class="muted">Coverage incomplete. {{ withheld_note }}</p>{% endif %}
+{% endregion %}
+{% region "R4" "Variance" %}
+  <p class="notice"><strong>Notice:</strong> A cash close never changes stock. A correction changes recorded cash only, against the correction control, with its reason and source; it never changes the close. A variance is a difference to review; it does not prove a cause, a loss or who is responsible.</p>
+{% endregion %}
+{% endblock %}

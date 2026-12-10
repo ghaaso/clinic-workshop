@@ -1,0 +1,88 @@
+# Local development database only (S00). Not a production deployment.
+# Values come from the untracked .env file; see docs/application/development-guide.md.
+name: clinic-dev
+services:
+  db:
+    # Pinned by tag and digest; update both together and record them in the version manifest.
+    image: postgres:17.11-bookworm@sha256:839fbb5a4942a7758dd93e18b42ea5649807491a0545b5eeeb8f0b8bb11857a5
+    environment:
+      POSTGRES_USER: clinic_admin
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in .env}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+      CLINIC_DB_NAME: ${CLINIC_DB_NAME:?set in .env}
+      CLINIC_DB_RUNTIME_USER: ${CLINIC_DB_RUNTIME_USER:?set in .env}
+      CLINIC_DB_RUNTIME_PASSWORD: ${CLINIC_DB_RUNTIME_PASSWORD:?set in .env}
+      CLINIC_DB_MIGRATOR_USER: ${CLINIC_DB_MIGRATOR_USER:?set in .env}
+      CLINIC_DB_MIGRATOR_PASSWORD: ${CLINIC_DB_MIGRATOR_PASSWORD:?set in .env}
+    # DEVELOPMENT AND TEST ONLY: durability is switched off so the parallel check (one test
+    # database per worker, many real commits) is not limited by disk flushes. A crash of this
+    # container can lose or corrupt the development data; it holds nothing but synthetic test
+    # data. Production database provisioning under deploy/ is separate and keeps PostgreSQL's
+    # durable defaults. After pulling this change, run `docker compose up -d` again so an
+    # existing container is recreated with these settings.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+    networks:
+      - default
+      - tests-internal
+    ports:
+      # Loopback only: the database is never published beyond this machine.
+      - "127.0.0.1:${CLINIC_DB_PORT:-55432}:5432"
+    volumes:
+      - clinic-dev-db:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U clinic_admin -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  # TESTS ONLY, never started by default (profile) and never used by production: the check's
+  # container mode (docs/tasks/linux-test-runner/task.md) runs the test suite in this image, on
+  # this project's network, so the tests reach the database as `db:5432` with no published port
+  # on the path. The image is built by `scripts/test_image.py build`, and the check sets CLINIC_TESTS_TAG
+  # (a hash of the Dockerfile and uv.lock). The working tree is streamed in at start; nothing is
+  # mounted from the host. Only the runtime and migrator credentials are passed, never the admin one.
+  tests:
+    profiles: ["tests"]
+    image: clinic-tests:${CLINIC_TESTS_TAG:-unbuilt}
+    # No build section on purpose: a check that starts this service must never build an image
+    # (scripts/test_image.py builds it, with `docker build`).
+    # Only the internal network: no route to the internet while the tests run.
+    networks:
+      - tests-internal
+    init: true
+    stdin_open: true
+    shm_size: 1gb
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    labels:
+      clinic.tests.checkout: ${CLINIC_TESTS_CHECKOUT:-none}
+      clinic.tests.host-pid: ${CLINIC_TESTS_HOST_PID:-0}
+    environment:
+      CLINIC_DB_HOST: db
+      CLINIC_DB_PORT: "5432"
+      CLINIC_DB_NAME: ${CLINIC_DB_NAME:?set in .env}
+      CLINIC_DB_RUNTIME_USER: ${CLINIC_DB_RUNTIME_USER:?set in .env}
+      CLINIC_DB_RUNTIME_PASSWORD: ${CLINIC_DB_RUNTIME_PASSWORD:?set in .env}
+      CLINIC_DB_MIGRATOR_USER: ${CLINIC_DB_MIGRATOR_USER:?set in .env}
+      CLINIC_DB_MIGRATOR_PASSWORD: ${CLINIC_DB_MIGRATOR_PASSWORD:?set in .env}
+      # The host checkout's tag for test-database names (every checkout has the same path here).
+      CLINIC_TEST_CHECKOUT_TAG: ${CLINIC_TEST_CHECKOUT_TAG:-}
+      CLINIC_CHECK_WORKERS: ${CLINIC_CHECK_WORKERS:-}
+      CLINIC_CHECK_STALL_SECONDS: ${CLINIC_CHECK_STALL_SECONDS:-}
+networks:
+  # No gateway: containers on it can reach each other and nothing else. The database joins it
+  # beside its default network (which keeps the published loopback port).
+  tests-internal:
+    internal: true
+volumes:
+  clinic-dev-db:

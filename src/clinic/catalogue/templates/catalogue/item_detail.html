@@ -1,0 +1,52 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}{{ item.display_name }}{% endblock %}
+{% block heading %}{{ item.display_name }}{% endblock %}
+{% block breadcrumb %}{% include "clinic/_breadcrumb.html" %}{% endblock %}
+{% block regions %}
+{% region "R1" "Item" %}
+  <dl class="facts">
+    <div><dt>Strength</dt><dd>{{ item.strength_text|default:"Not stated" }}</dd></div>
+    <div><dt>Form</dt><dd>{{ item.dosage_form|default:"Not stated" }}</dd></div>
+    <div><dt>Stock unit</dt><dd>{{ item.base_unit }}</dd></div>
+    <div><dt>Smallest step</dt><dd>{{ item.quantum.normalize }}</dd></div>
+    <div><dt>Code</dt><dd>{{ item.sku }}</dd></div>
+  </dl>
+{% endregion %}
+{% region "R2" "Change this item" %}
+  {% if frozen %}<p class="help">Unavailable: changing the code, strength, form, stock unit or smallest step. The item is in use.</p>{% endif %}
+  {% if can_edit %}
+  <div class="actions">
+    <a class="button" href="/stock/items/{{ item.pk }}/edit/identity/">Edit name and form</a>
+    <a class="button secondary" href="/stock/items/{{ item.pk }}/batches/new/">Add a batch</a>
+    <a class="button secondary" href="/stock/items/{{ item.pk }}/packs/new/">Add a pack size</a>
+    <a class="button secondary" href="/stock/items/{{ item.pk }}/details/">More details</a>
+  </div>
+  {% else %}<p class="muted">Changing items needs catalogue editing access.</p>{% endif %}
+{% endregion %}
+{% region "R3" "Batches" %}
+  <table>
+    <caption class="visually-hidden">Batches</caption>
+    <thead><tr><th scope="col">Lot</th><th scope="col">Expiry as printed</th><th scope="col">Status</th><th scope="col">Usable today</th><th scope="col" class="num">On-hand</th></tr></thead>
+    <tbody>
+    {% for row in rows %}
+      <tr>
+        <td data-label="Lot">{% if row.batch.lot %}{{ row.batch.lot }}{% else %}<span class="placeholder">No lot</span>{% endif %}</td>
+        <td data-label="Expiry as printed">{{ row.expiry }}</td>
+        <td data-label="Status">{% if row.batch.provenance_status == "verified" %}{% status_badge row.batch.provenance_status|capfirst "draft" %}{% else %}{% status_badge row.batch.provenance_status|capfirst "held" %}{% endif %}{% if row.batch.conflict_note %} <span class="muted">({{ row.batch.conflict_note }})</span>{% endif %}</td>
+        <td data-label="Usable today">{% if row.eligibility.usable %}Yes{% else %}{% status_badge "Not usable" %} <span class="muted">{{ row.eligibility.reason }}</span>{% endif %}</td>
+        <td data-label="On-hand" class="num"><span class="placeholder">not yet tracked</span></td>
+      </tr>
+    {% empty %}<tr><td colspan="5" class="empty">No batches recorded yet. This does not mean the stock is zero.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+{% endregion %}
+{% region "R4" "Packs and similar items" %}
+  <h3>Pack sizes in force today</h3>
+  <ul>{% for pack in packs %}<li>1 {{ pack.unit_label }} = {{ pack.ratio }} {{ item.base_unit }} <span class="muted">(version {{ pack.version }}{% if pack.frozen_at %}, in use{% endif %})</span></li>{% empty %}<li>None.</li>{% endfor %}</ul>
+  {% if similar %}
+  <p class="notice"><strong>Notice:</strong> Other items share this name. They are separate items.</p>
+  <ul class="related">{% for other in similar %}<li><a href="/stock/items/{{ other.pk }}/">{{ other.sku }} {{ other.strength_text }} {{ other.dosage_form }}</a></li>{% endfor %}</ul>
+  {% endif %}
+  <p class="muted">Open order lines, the last count, open cases and reconciliation history will appear here in a later version.</p>
+{% endregion %}
+{% endblock %}

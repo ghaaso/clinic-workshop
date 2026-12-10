@@ -1,0 +1,72 @@
+#!/bin/bash
+# One recovery set: consistent pg_dump (custom format), role metadata without passwords, the
+# documents root, a manifest with hashes, versions and migration IDs, all inside one age-encrypted
+# archive addressed to the recovery public key(s). Runs as root from the 3-hourly timer.
+# Fails closed: no recipient file, no backup. Offsite copying is the caller's job (the drills pull
+# the set to the PC); a local file is not a recovery point.
+set -euo pipefail
+exec 9>/run/lock/clinic-backup.lock
+flock -n 9 || { echo "another backup is running" >&2; exit 75; }
+# The cleanup job takes the same lock, so no staged upload is deleted between the dump and the documents archive.
+# GT-05: the lock file is made by systemd-tmpfiles at boot with a fixed owner (root:clinic, 0660; tmpfiles.d/clinic.conf), and
+# the fallback below runs only as root. It is opened WITHOUT creating, so fs.protected_regular in the sticky /run/lock cannot
+# turn an open by one account into EACCES for the other; the wait has a limit, so a stuck cleanup fails the backup loudly
+# (exit 75, visible in `systemctl status clinic-backup`) instead of hanging every later backup behind it.
+LOCK=/run/lock/clinic-documents.lock
+[ -e "$LOCK" ] || install -m 0660 -o root -g clinic /dev/null "$LOCK"
+exec 8<"$LOCK"
+flock -w 600 -x 8 || { echo "could not take the documents lock within 10 minutes (is the cleanup still running?)" >&2; exit 75; }
+RECIP=/etc/clinic/backup-recipients.txt
+[ -s "$RECIP" ] || { echo "no recovery recipient configured" >&2; exit 78; }
+sets=/var/backups/clinic/sets
+ts=$(date -u +%Y%m%dT%H%M%SZ)
+work=$(mktemp -d /var/backups/clinic/.work.XXXXXX)
+trap 'rm -rf "$work"' EXIT
+start=$(date +%s)
+runuser -u postgres -- pg_dump -Fc --dbname=clinic > "$work/clinic.dump"
+runuser -u postgres -- pg_dumpall --roles-only --no-role-passwords > "$work/roles.sql"
+tar -C /var/lib/clinic -cpf "$work/documents.tar" documents
+# GS-25: the dump is taken first and the tree second, so a file written in between is in the archive without a row (an
+# orphan the cleanup removes later) and a row whose file was removed in between is caught here: the set is not kept and
+# the next run tries again. Every attachment row in the dump must have its file in the archive.
+if [ "$(runuser -u postgres -- psql -d clinic -Atc "select to_regclass('public.clinic_documents_attachment') is not null")" = t ]; then
+  runuser -u postgres -- psql -d clinic -Atc "select storage_key from clinic_documents_attachment" > "$work/keys.txt"   # an error here aborts the backup
+else : > "$work/keys.txt"; fi
+tar -tf "$work/documents.tar" > "$work/tarlist.txt"
+missing=0
+while read -r k; do
+  [ -n "$k" ] || continue
+  grep -qx "documents/${k:0:2}/$k" "$work/tarlist.txt" || { echo "attachment $k has a row but no file in the archive: set not kept" >&2; missing=1; }
+done < "$work/keys.txt"
+[ "$missing" = 0 ] || exit 1
+migrations=$(runuser -u postgres -- psql -d clinic -Atc "select app||'.'||name from django_migrations order by id" 2>/dev/null | tr '\n' ' ' || true)
+settings_line=$(grep -E '^(CLINIC_TIME_ZONE|CLINIC_CURRENCY_CODE|CLINIC_CURRENCY_EXPONENT)=' /etc/clinic/web.env | tr '\n' ' ')
+pgver=$(dpkg-query -W -f='${Version}' postgresql-17)
+commit=$(cat /srv/clinic/app/RELEASE 2>/dev/null || echo unknown)
+lock=$(sha256sum /srv/clinic/app/uv.lock 2>/dev/null | cut -d' ' -f1)
+nfiles=$(find /var/lib/clinic/documents -type f | wc -l)
+cat > "$work/manifest.json" <<JSON
+{
+  "created_utc": "$ts",
+  "commit": "$commit",
+  "uv_lock_sha256": "$lock",
+  "postgresql": "$pgver",
+  "settings": "$settings_line",
+  "migrations": "$migrations",
+  "documents_files": $nfiles
+}
+JSON
+(cd "$work" && sha256sum clinic.dump roles.sql documents.tar manifest.json > SHA256SUMS)
+mkdir -p "$sets"
+tar -C "$work" -cf - . | age -R "$RECIP" -o "$sets/$ts.tar.age"
+(cd "$sets" && sha256sum "$ts.tar.age" > "$ts.tar.age.sha256")
+secs=$(( $(date +%s) - start ))
+size=$(stat -c %s "$sets/$ts.tar.age")
+printf '{"last_complete_set":"%s","completed_utc":"%s","seconds":%s,"bytes":%s}\n' "$ts" "$(date -u +%FT%TZ)" "$secs" "$size" > /var/lib/clinic/last-backup.json
+# Retention (proposal: eight recent sets); never below that. The pre-release set a deploy names in PROTECTED-SET is the restore
+# boundary of the release in progress or just made, and is never deleted by this (it is replaced by the next deploy's).
+protected="$(tr -d '\r ' 2>/dev/null < /var/backups/clinic/PROTECTED-SET | head -n 1 || true)"
+protected="$(basename "${protected:-}")"
+if [ -n "$protected" ] && [ ! -f "$sets/$protected" ]; then echo "WARNING: PROTECTED-SET names $protected, which is not in $sets: nothing is protected" >&2; fi
+ls -1 "$sets"/*.tar.age 2>/dev/null | { if [ -n "$protected" ]; then grep -v -F -x "$sets/$protected" || true; else cat; fi; } | head -n -8 | while read -r f; do rm -f "$f" "$f.sha256"; done
+echo "backup $ts complete: ${size} bytes in ${secs}s"

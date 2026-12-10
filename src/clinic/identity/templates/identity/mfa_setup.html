@@ -1,0 +1,29 @@
+{% extends "clinic/base.html" %}{% load ui_tags %}
+{% block title %}Set up your second step{% endblock %}
+{% block heading %}Set up your second step{% endblock %}
+{% block regions %}
+{% region "R1" "Status" %}<p>{% if enrolled %}A second step is set up. Starting again replaces it once you confirm a code from the new one.{% else %}A second step (an authenticator app) protects the tasks that need it; privileged access requires it.{% endif %}</p>{% endregion %}
+{% region "R2" "Set up" %}
+  {% if secret %}
+    <p>Add this key to an authenticator app (type it in, or open the setup link):</p>
+    <p><code class="secret">{{ secret|groups_of:4 }}</code></p>
+    <div class="actions">
+      <a class="button secondary" href="{{ uri }}">Open in authenticator</a>
+    </div>
+    <form method="post" novalidate>{% csrf_token %}<input type="hidden" name="action" value="confirm">
+      {% form_step 1 1 "Confirm a code" %}{% include "clinic/_form.html" %}{% endform_step %}
+      <div class="actions">
+        <button type="submit">Confirm and finish</button>
+      </div>
+    </form>
+  {% else %}
+    {% if form.non_field_errors %}<p class="notice error" role="alert"><strong>Error:</strong> {{ form.non_field_errors.0 }}</p>{% endif %}
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="start">
+      <div class="actions">
+        <button type="submit">Start setup</button>
+      </div>
+    </form>
+  {% endif %}
+{% endregion %}
+{% region "R4" "Recovery" %}<p class="notice"><strong>Notice:</strong> After you confirm, you get one-time recovery codes. Keep them somewhere safe and separate from your phone.</p>{% endregion %}
+{% endblock %}
