@@ -25,7 +25,11 @@ FAKE_CONTROL = re.compile(
     r"""<(?:div|span|li|p)\b[^>]*\brole\s*=\s*["'](?:button|link|menuitem)""", re.IGNORECASE
 )
 EMPTY_HREF = re.compile(r"""href\s*=\s*["'](?:#?|javascript:[^"']*)["']""", re.IGNORECASE)
-SCRIPT = re.compile(r"<script\b|\sstyle\s*=", re.IGNORECASE)
+# The one script allowed: the same-origin clinic/app.js in base.html (theme switch, live password
+# rules). Any other script element, inline or not, still fails.
+SCRIPT = re.compile(
+    r"""<script\b(?! src="\{% static 'clinic/app\.js' %\}"></script>)|\sstyle\s*=""", re.IGNORECASE
+)
 IMG = re.compile(r"<img\b[^>]*>", re.IGNORECASE)
 CONTROL = re.compile(r"<(input|select|textarea)\b([^>]*)>", re.IGNORECASE)
 

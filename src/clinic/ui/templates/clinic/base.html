@@ -6,6 +6,7 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Clinic{% endblock %} - Clinic{% if synthetic_only %} (synthetic data){% endif %}</title>
   <link rel="stylesheet" href="{% static 'clinic/app.css' %}">
+  <script src="{% static 'clinic/app.js' %}"></script>
 </head>
 <body class="layout-{% block layout %}wide{% endblock %}{% if account %} has-sidebar{% endif %}">
   <a class="skip-link" href="#main">Skip to main content</a>
@@ -43,14 +44,15 @@
       </details>
     </nav>
     {% endif %}
+    <button type="button" class="theme-toggle" data-theme-toggle hidden><span class="when-light">{% include "clinic/_icon.html" with name="moon" %} Dark mode</span><span class="when-dark">{% include "clinic/_icon.html" with name="sun" %} Light mode</span></button>
   </header>
   <div class="app-body">
-  {% if shortcuts %}
-  <nav aria-label="Shortcuts" class="shortcuts">
-    <span class="nav-label">Quick tasks</span>
-    <ul>{% for shortcut in shortcuts %}<li><a class="tile tile-{{ shortcut.label|lower|slugify }}" href="{{ shortcut.url }}"><span class="tile-icon">{% include "clinic/_icon.html" with name=shortcut.label %}</span><span class="tile-text">{{ shortcut.label }}</span></a></li>{% endfor %}</ul>
+  {% if shortcuts %}{% with home=nav_items.0.url|default:"" %}
+  <nav aria-label="Shortcuts" class="shortcuts{% if request.path == home %} shortcuts-home{% endif %}">
+    <span class="nav-label">{% if request.path == home %}What do you want to do?{% else %}Quick tasks{% endif %}</span>
+    <ul>{% for shortcut in shortcuts %}<li><a class="tile tile-{{ shortcut.label|lower|slugify }}" href="{{ shortcut.url }}"{% if request.path == shortcut.url %} aria-current="page"{% endif %}><span class="tile-icon">{% include "clinic/_icon.html" with name=shortcut.label %}</span><span class="tile-text">{{ shortcut.label }}</span>{% if request.path == home %}<span class="tile-hint">{% include "clinic/_task_hint.html" with name=shortcut.label %}</span>{% endif %}</a></li>{% endfor %}</ul>
   </nav>
-  {% endif %}
+  {% endwith %}{% endif %}
   {% block breadcrumb %}{% endblock %}
   <main id="main" tabindex="-1">
     <h1>{% block heading %}{% endblock %}</h1>

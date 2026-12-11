@@ -14,7 +14,7 @@ from typing import Final
 from django import template
 from django.conf import settings
 from django.template.context import Context
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString, mark_safe
 
 register = template.Library()
@@ -94,12 +94,26 @@ def form_step(context: Context, content: str, number: int, total: int, label: st
             f"Form step {number} of {total} has {fields} fields; the budget is "
             f"{MAX_FIELDS_PER_STEP}."
         )
+
+    # A connected stepper above the step label: each finished step is joined to the next by a
+    # filled line, so the progress reads as one continuous track. Decorative (aria-hidden): the
+    # step label below says the same in words.
+    def state(step: int) -> str:
+        return "done" if step < number else ("current" if step == number else "todo")
+
+    stepper = format_html_join(
+        "",
+        '<li class="stepper-step is-{}"><span class="stepper-dot">{}</span></li>',
+        ((state(step), "✓" if step < number else step) for step in range(1, total + 1)),
+    )
     return format_html(
         '<div class="form-step" data-form-step="{}" data-of="{}" data-fields="{}">'
+        '<ol class="stepper" aria-hidden="true">{}</ol>'
         '<p class="step-label">Step {} of {}: {}</p>{}</div>',
         number,
         total,
         fields,
+        stepper,
         number,
         total,
         label,
