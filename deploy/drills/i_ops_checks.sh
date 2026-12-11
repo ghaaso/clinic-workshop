@@ -110,7 +110,7 @@ esac
 # ---- F-S01-2, F-S11-8: headers and request id ----------------------------------------------------------------------
 hdr="$(curl -ksI "https://$ip/login/")"; rid="$(printf '%s' "$hdr" | tr -d '\r' | sed -n 's/^[Xx]-[Rr]equest-[Ii][Dd]: //p')"
 printf '%s\n' "$hdr" | tr -d '\r' | grep -iE "^(content-security-policy|permissions-policy|x-frame-options|x-content-type|referrer-policy|cache-control|x-request-id|strict-transport|cross-origin)" | result_block "Response headers of GET /login/:"
-printf '%s' "$hdr" | grep -qi "content-security-policy: default-src 'none'; style-src 'self'" && result_pass "Content-Security-Policy present with default-src 'none'" || result_fail "no Content-Security-Policy"
+printf '%s' "$hdr" | grep -qi "content-security-policy: default-src 'none'; script-src 'self'; style-src 'self'" && result_pass "Content-Security-Policy present with default-src 'none'" || result_fail "no Content-Security-Policy"
 printf '%s' "$hdr" | grep -qi "frame-ancestors 'none'" && result_pass "frame-ancestors 'none' (frame restriction)" || result_fail "no frame-ancestors"
 printf '%s' "$hdr" | grep -qi "^permissions-policy:" && result_pass "Permissions-Policy present" || result_fail "no Permissions-Policy"
 nf="$(curl -ksI "https://$ip/no-such-page/")"; printf '%s' "$nf" | grep -qi "content-security-policy" && result_pass "the 404 page carries the policy too" || result_fail "404 without a policy"

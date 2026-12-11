@@ -6,26 +6,14 @@
   <meta name="color-scheme" content="light dark">
   <title>{% block title %}Clinic{% endblock %} - Clinic{% if synthetic_only %} (synthetic data){% endif %}</title>
   <link rel="stylesheet" href="{% static 'clinic/app.css' %}">
+  <script src="{% static 'clinic/app.js' %}"></script>
 </head>
-<body class="layout-{% block layout %}wide{% endblock %}">
+<body class="layout-{% block layout %}wide{% endblock %}{% if account %} has-sidebar{% endif %}">
   <a class="skip-link" href="#main">Skip to main content</a>
+  <div class="app">
   <header class="site-header">
     <div class="masthead">
-      <p class="brand">Clinic{% if synthetic_only %} <span class="badge">synthetic data only</span>{% endif %}</p>
-      {% if account %}
-      <nav aria-label="Account" class="account">
-        <details class="menu-group"><summary><span class="account-prefix">Signed in as</span> {{ account.name }}</summary>
-          <ul>
-            {% for item in account.items %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>{% endfor %}
-            <li>
-              <form method="post" action="/logout/" class="inline-form">{% csrf_token %}
-                <button type="submit" class="link-button">Sign out</button>
-              </form>
-            </li>
-          </ul>
-        </details>
-      </nav>
-      {% endif %}
+      <p class="brand"><span class="brand-mark">{% include "clinic/_icon.html" with name="clinic" %}</span> Clinic{% if synthetic_only %} <span class="badge">synthetic data only</span>{% endif %}</p>
     </div>
     {% if account %}
     <div class="navbar">
@@ -33,28 +21,44 @@
         <ul>
           {% for item in nav_items %}
           {% if item.members %}
-          <li><details class="menu-group"{% if item.current %} open{% endif %}><summary{% if item.current %} class="is-current"{% endif %}>{{ item.label }}{% if item.current %}<span class="visually-hidden"> (current section)</span>{% endif %}</summary>
-            <ul>{% for member in item.members %}<li><a href="{{ member.url }}"{% if member.current %} aria-current="page"{% endif %}>{{ member.label }}</a></li>{% endfor %}</ul>
+          <li><details class="menu-group"{% if item.current %} open{% endif %}><summary{% if item.current %} class="is-current"{% endif %}>{% include "clinic/_icon.html" with name=item.label %}<span class="nav-text">{{ item.label }}</span>{% if item.current %}<span class="visually-hidden"> (current section)</span>{% endif %}</summary>
+            <ul>{% for member in item.members %}<li><a href="{{ member.url }}"{% if member.current %} aria-current="page"{% endif %}>{% include "clinic/_icon.html" with name=member.label %}<span class="nav-text">{{ member.label }}</span></a></li>{% endfor %}</ul>
           </details></li>
           {% else %}
-          <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{{ item.label }}</a></li>
+          <li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{% include "clinic/_icon.html" with name=item.label %}<span class="nav-text">{{ item.label }}</span></a></li>
           {% endif %}
           {% endfor %}
         </ul>
       </nav>
-      {% if shortcuts %}
-      <nav aria-label="Shortcuts" class="shortcuts">
-        <span class="nav-label" aria-hidden="true">Shortcuts</span>
-        <ul>{% for shortcut in shortcuts %}<li><a href="{{ shortcut.url }}">{{ shortcut.label }}</a></li>{% endfor %}</ul>
-      </nav>
-      {% endif %}
     </div>
+    <nav aria-label="Account" class="account">
+      <details class="menu-group"><summary>{% include "clinic/_icon.html" with name="account" %}<span class="nav-text"><span class="account-prefix">Signed in as</span> {{ account.name }}</span></summary>
+        <ul>
+          {% for item in account.items %}<li><a href="{{ item.url }}"{% if item.current %} aria-current="page"{% endif %}>{% include "clinic/_icon.html" with name=item.label %}<span class="nav-text">{{ item.label }}</span></a></li>{% endfor %}
+          <li>
+            <form method="post" action="/logout/" class="inline-form">{% csrf_token %}
+              <button type="submit" class="link-button">{% include "clinic/_icon.html" with name="sign out" %}<span class="nav-text">Sign out</span></button>
+            </form>
+          </li>
+        </ul>
+      </details>
+    </nav>
     {% endif %}
+    <button type="button" class="theme-toggle" data-theme-toggle hidden><span class="when-light">{% include "clinic/_icon.html" with name="moon" %} Dark mode</span><span class="when-dark">{% include "clinic/_icon.html" with name="sun" %} Light mode</span></button>
   </header>
+  <div class="app-body">
+  {% if shortcuts %}{% with home=nav_items.0.url|default:"" %}
+  <nav aria-label="Shortcuts" class="shortcuts{% if request.path == home %} shortcuts-home{% endif %}">
+    <span class="nav-label">{% if request.path == home %}What do you want to do?{% else %}Quick tasks{% endif %}</span>
+    <ul>{% for shortcut in shortcuts %}<li><a class="tile tile-{{ shortcut.label|lower|slugify }}" href="{{ shortcut.url }}"{% if request.path == shortcut.url %} aria-current="page"{% endif %}><span class="tile-icon">{% include "clinic/_icon.html" with name=shortcut.label %}</span><span class="tile-text">{{ shortcut.label }}</span>{% if request.path == home %}<span class="tile-hint">{% include "clinic/_task_hint.html" with name=shortcut.label %}</span>{% endif %}</a></li>{% endfor %}</ul>
+  </nav>
+  {% endwith %}{% endif %}
   {% block breadcrumb %}{% endblock %}
   <main id="main" tabindex="-1">
     <h1>{% block heading %}{% endblock %}</h1>
     {% block regions %}{% endblock %}
   </main>
+  </div>
+  </div>
 </body>
 </html>

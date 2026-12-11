@@ -165,12 +165,13 @@ X_FRAME_OPTIONS = "DENY"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 
-# Content-Security-Policy for every response (F-S01-2). The built screens carry no script, no
-# inline style and no handler attribute: one same-origin stylesheet (operations/tests/
-# test_web_hardening.py scans the templates). A new screen that needs more must widen this
+# Content-Security-Policy for every response (F-S01-2). The built screens carry no inline script,
+# no inline style and no handler attribute: one same-origin stylesheet and one same-origin script,
+# clinic/app.js (theme switch and live password rules; every page works without it). operations/
+# tests/test_web_hardening.py scans the templates. A new screen that needs more must widen this
 # deliberately, not silently.
 CLINIC_CONTENT_SECURITY_POLICY = (
-    "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; "
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; form-action 'self'; "
     "frame-ancestors 'none'; base-uri 'none'; object-src 'none'"
 )
 CLINIC_PERMISSIONS_POLICY = (

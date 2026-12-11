@@ -40,6 +40,15 @@ PAGES = {
 }
 
 
+APP_SCRIPT = '<script src="/static/clinic/app.js"></script>'
+
+
+def without_app_script(html: str) -> str:
+    """The page without its one allowed script (theme switch and password rules, base.html), so
+    any other script still fails; nothing on a report is computed in the browser."""
+    return html.replace(APP_SCRIPT, "", 1).lower()
+
+
 def addresses() -> dict[str, str]:
     registry.get("on-hand")
     found = dict(PAGES)
@@ -97,7 +106,7 @@ def test_every_page_is_within_four_regions_labelled_and_script_free_when_empty(
     assert len(pages) >= 30
     for address, (html, regions) in pages.items():
         check_page(html, regions)
-        assert "<script" not in html.lower(), address  # no client-side computation of totals
+        assert "<script" not in without_app_script(html), address  # no client-side totals
         assert 'style="' not in html, address
         for match in re.finditer(r"<(button|a)\b[^>]*>\s*</\1>", html):
             raise AssertionError((address, match.group(0)))
@@ -109,7 +118,7 @@ def test_every_page_is_within_four_regions_when_populated_and_partial(
     pages = fetch(client_for(*DOCTOR))
     for address, (html, regions) in pages.items():
         check_page(html, regions)
-        assert "<script" not in html.lower(), address
+        assert "<script" not in without_app_script(html), address
     valuation = pages["/reports/valuation/"][0]
     assert "Cost unknown" in valuation and "unknown" in valuation  # partial coverage, said plainly
     deadlines = pages["/reports/return-deadlines/"][0]
@@ -174,7 +183,7 @@ def test_a_page_read_without_its_stylesheet_and_scripts_keeps_every_fact(
         assert needle in text
     assert text.index("Figures") < text.index("Estimated value") < text.index("Basis:")
     assert (
-        "<script" not in html and "onclick" not in html and "<link" in html
+        "<script" not in without_app_script(html) and "onclick" not in html and "<link" in html
     )  # only the stylesheet
 
 
@@ -209,7 +218,12 @@ def test_the_browser_check_without_the_stylesheet_reads_the_same_text(
                 for needle in ("As of", "Generated", "Coverage"):
                     assert needle in visible, (path, needle)
                 assert page.locator("main h1").count() == 1
-                assert page.evaluate("document.querySelectorAll('script').length") == 0
+                assert (
+                    page.evaluate(
+                        "document.querySelectorAll('script:not([src=\"/static/clinic/app.js\"])').length"
+                    )
+                    == 0
+                )
         finally:
             browser.close()
 

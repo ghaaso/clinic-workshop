@@ -132,7 +132,7 @@ def test_the_policy_blocks_scripts_frames_plugins_and_foreign_forms() -> None:
     policy = dict(
         part.strip().split(" ", 1) for part in settings.CLINIC_CONTENT_SECURITY_POLICY.split(";")
     )
-    assert policy["default-src"] == "'none'" and "script-src" not in policy
+    assert policy["default-src"] == "'none'" and policy["script-src"] == "'self'"
     assert policy["frame-ancestors"] == "'none'" and policy["object-src"] == "'none'"
     assert policy["form-action"] == "'self'" and policy["base-uri"] == "'none'"
     assert policy["style-src"] == "'self'"
@@ -155,7 +155,10 @@ def test_the_built_screens_hold_nothing_the_policy_blocks() -> None:
     """Why the policy is safe to ship: no script, inline style, style attribute, event handler or
     javascript: URL in any template, and no import or foreign URL in the stylesheet."""
     blocked = {
-        "script element": re.compile(r"<script\b", re.I),
+        # one exception: the same-origin clinic/app.js in base.html, allowed by script-src 'self'
+        "script element": re.compile(
+            r"""<script\b(?! src="\{% static 'clinic/app\.js' %\}"></script>)""", re.I
+        ),
         "style element": re.compile(r"<style\b", re.I),
         "style attribute": re.compile(r"\sstyle\s*=", re.I),
         "event handler": re.compile(r"\son[a-z]+\s*=", re.I),
